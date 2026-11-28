@@ -1,12 +1,14 @@
-// Controles: teclado, menús (principal, pausa, opciones), pantalla táctil, mandos y botones en pantalla.
-// Todo pasa por tecla(k): los mandos y los botones simulan teclas.
+// Controles: teclado, menús (principal, pausa, opciones), ratón y pantalla táctil sobre el lienzo, y mandos.
+// Todo pasa por tecla(k): los mandos simulan teclas y las zonas clicables llaman a las mismas acciones.
 
 const MENU = [
-  { t: 'HISTORIA', d: 'tú vs. 5 rivales', k: 'h' },
-  { t: '2 JUGADORES', d: 'mismo teclado o pantalla', k: 'v' },
-  { t: 'EN RED', d: 'sala con código · hasta 4, 2 vs 2', k: 'l' },
-  { t: 'RULETA', d: 'monedas ficticias', k: 'r' },
-  { t: 'OPCIONES', d: 'sonido, efectos, teclas', k: 'o' },
+  { t: 'HISTORIA', d: 'Tú contra 5 rivales con IA', k: 'h' },
+  { t: '2 JUGADORES', d: 'Mismo teclado, pantalla táctil o dos mandos', k: 'v' },
+  { t: 'EN RED', d: 'Sala con código · hasta 4 jugadores, 2 contra 2', k: 'l' },
+  { t: 'PERSONAJE', d: 'Sube de nivel y mejora tus estadísticas', k: 'e' },
+  { t: 'SKINS', d: 'Elige la apariencia de J1 y J2', k: 'k' },
+  { t: 'RULETA', d: 'Apuesta monedas ficticias', k: 'r' },
+  { t: 'OPCIONES', d: 'Sonido, efectos, teclas y mejoras RPG', k: 'o' },
 ];
 const PAUSA = ['Continuar', 'Opciones', 'Salir al menú'];
 const RESERVADAS = ['escape', 'enter', ' ', 'p'];
@@ -16,10 +18,13 @@ function listaOpciones() {
   return [
     { t: 'Volumen', v: '■'.repeat(OPC.vol) + '□'.repeat(10 - OPC.vol), tipo: 'vol' },
     { t: 'Efectos suaves (menos destellos)', v: OPC.suave ? 'SÍ' : 'NO', tipo: 'suave' },
+    { t: 'Mejoras RPG en 2 jugadores', v: OPC.rpgVs ? 'SÍ' : 'NO (parejo)', tipo: 'rpg' },
     { t: 'J1 arriba', v: nombreTecla(TECLAS[0].arriba), tipo: 'tecla', id: [0, 'arriba'] },
     { t: 'J1 abajo', v: nombreTecla(TECLAS[0].abajo), tipo: 'tecla', id: [0, 'abajo'] },
+    { t: 'J1 golpe de Ki', v: nombreTecla(TECLAS[0].especial), tipo: 'tecla', id: [0, 'especial'] },
     { t: 'J2 arriba', v: nombreTecla(TECLAS[1].arriba), tipo: 'tecla', id: [1, 'arriba'] },
     { t: 'J2 abajo', v: nombreTecla(TECLAS[1].abajo), tipo: 'tecla', id: [1, 'abajo'] },
+    { t: 'J2 golpe de Ki', v: nombreTecla(TECLAS[1].especial), tipo: 'tecla', id: [1, 'especial'] },
     { t: 'Restablecer teclas', v: '', tipo: 'reset' },
     { t: 'Volver', v: '', tipo: 'volver' },
   ];
@@ -36,11 +41,21 @@ function tecla(k) {
   if (S.pant === 'opciones') return teclaOpciones(k, ok);
   if (S.pant === 'ruleta') return teclaRuleta(k, ok);
   if (S.pant === 'red') return teclaRed(k, ok);
+  if (S.pant === 'personaje') return teclaPersonaje(k, ok);
+  if (S.pant === 'skins') return teclaSkins(k, ok);
   if (S.pant === 'sala') {
     if (k === 'escape') salirLan();
     if (k === 'c') cambiarSkinRed();
     if (ok && soyHost() && R.jug.filter(v => v !== null).length >= 2) iniciarLan();
     return;
+  }
+  // Golpe de Ki durante la partida.
+  if (S.pant === 'jugando') {
+    if (online()) { if (k === TECLAS[0].especial || k === TECLAS[1].especial) pedirEspecial(R.slot); }
+    else {
+      if (k === TECLAS[0].especial) pedirEspecial(0);
+      if (k === TECLAS[1].especial && S.modo !== 'historia') pedirEspecial(1);
+    }
   }
   if (k === 'escape' || k === 'p') {
     if (online()) { if (k === 'escape') salirLan(); return; }
@@ -68,10 +83,10 @@ function teclaMenu(k, ok) {
   if (k === 'v') { S.modo = 'versus'; setActivo([true, true, false, false]); jugar(); }
   if (k === 'h') { S.modo = 'historia'; S.cap = 0; setActivo([true, true, false, false]); intro(); }
   if (k === 'l') abrirRed();
+  if (k === 'e') abrirPersonaje();
+  if (k === 'k') abrirSkins();
   if (k === 'r') abrirRuleta();
   if (k === 'o') abrirOpciones('menu');
-  if (k === 'c') { S.sk[0] = (S.sk[0] + 1) % SKINS.length; sonido('menu'); }
-  if (k === 'm') { S.sk[1] = (S.sk[1] + 1) % SKINS.length; sonido('menu'); }
 }
 
 /* ---------- Pausa (solo partidas locales) ---------- */
@@ -105,6 +120,7 @@ function teclaOpciones(k, ok) {
   const lr = k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0;
   if (it.tipo === 'vol' && (lr || ok)) { OPC.vol = lr ? Math.max(0, Math.min(10, OPC.vol + lr)) : (OPC.vol + 1) % 11; volumen(); sonido('golpe'); }
   if (it.tipo === 'suave' && (lr || ok)) { OPC.suave = !OPC.suave; sonido('menu'); }
+  if (it.tipo === 'rpg' && (lr || ok)) { OPC.rpgVs = !OPC.rpgVs; sonido('menu'); }
   if (it.tipo === 'tecla' && ok) S.esperandoTecla = it.id;
   if (it.tipo === 'reset' && ok) { TECLAS.forEach((T, i) => Object.assign(T, TECLAS_DEF[i])); sonido('golpe'); }
   if (it.tipo === 'volver' && ok) return cerrarOpciones();
@@ -124,31 +140,52 @@ if (typeof addEventListener === 'function') {
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
     const nueva = !keys[k];
     keys[k] = true;
-    if (nueva || S.pant === 'opciones' || S.pant === 'menu') tecla(k);
+    if (nueva || ['opciones', 'menu', 'personaje', 'skins', 'red'].includes(S.pant)) tecla(k);
   });
   addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
   addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k] = false));
 }
 
-/* ---------- Pantalla táctil y ratón: arrastra en tu mitad del campo ---------- */
+/* ---------- Ratón y pantalla táctil sobre el lienzo ---------- */
+// Primero se revisan las zonas clicables (menús, botones). Si no hay ninguna y se está jugando,
+// arrastrar en tu mitad del campo mueve tu paleta.
 const toques = new Map();
 function coordCanvas(e) {
-  const r = cv.getBoundingClientRect();
-  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+  // Se descuenta el borde del lienzo para que el clic caiga exactamente donde se ve.
+  const r = cv.getBoundingClientRect(), bl = cv.clientLeft || 0, bt = cv.clientTop || 0;
+  const cw = cv.clientWidth || r.width, ch = cv.clientHeight || r.height;
+  return { x: (e.clientX - r.left - bl) * W / cw, y: (e.clientY - r.top - bt) * H / ch };
 }
 if (cv.addEventListener) {
   cv.addEventListener('pointerdown', e => {
     iniciarAudio();
+    if (e.pointerType === 'touch') S.tactil = true;
+    const c = coordCanvas(e);
+    raton.x = c.x; raton.y = c.y;
+    const z = zonaEn(c.x, c.y);
+    if (z) { e.preventDefault(); z.alClic(); return; }
     if (S.pant !== 'jugando' || S.pausa) return;
     e.preventDefault();
-    const c = coordCanvas(e);
     toques.set(e.pointerId, { lado: c.x < W / 2 ? 0 : 1, y: c.y });
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   });
-  cv.addEventListener('pointermove', e => { const t = toques.get(e.pointerId); if (t) t.y = coordCanvas(e).y; });
-  ['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, e => toques.delete(e.pointerId)));
+  cv.addEventListener('pointermove', e => {
+    const c = coordCanvas(e);
+    const t = toques.get(e.pointerId);
+    if (t) { t.y = c.y; return; }
+    if (e.pointerType === 'mouse') {
+      raton.x = c.x; raton.y = c.y;
+      const z = zonaEn(c.x, c.y);
+      if (z && z.alPasar) z.alPasar();
+    }
+  });
+  cv.addEventListener('pointerleave', () => { raton.x = raton.y = -1; });
+  ['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, e => {
+    toques.delete(e.pointerId);
+    if (e.pointerType === 'touch') raton.x = raton.y = -1;
+  }));
 }
-// Altura objetivo del dedo para un lado (null = cualquier lado, en LAN).
+// Altura objetivo del dedo para un lado (null = cualquier lado, en red).
 function objetivoToque(lado) {
   let y = null;
   toques.forEach(t => { if (lado === null || t.lado === lado) y = t.y; });
@@ -159,9 +196,9 @@ function objetivoToque(lado) {
 const padPrev = [[], [], [], []], dirPrev = [null, null, null, null];
 function leerMandos() {
   const res = [null, null, null, null];
-  const lista = (typeof navigator !== 'undefined' && navigator.getGamepads) ? navigator.getGamepads() : [];
+  const lista2 = (typeof navigator !== 'undefined' && navigator.getGamepads) ? navigator.getGamepads() : [];
   for (let g = 0; g < 4; g++) {
-    const gp = lista && lista[g];
+    const gp = lista2 && lista2[g];
     if (!gp) continue;
     const bt = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
@@ -174,7 +211,7 @@ function leerMandos() {
   }
   return res;
 }
-// A = aceptar, B = volver, Start = pausa, Y = cambiar skin; en la ruleta X/Y/RB eligen color.
+// A = aceptar, B = volver, X = golpe de Ki, Start = pausa; en la ruleta X/Y/RB eligen color.
 function botonMando(g, nuevo, dir) {
   const P = S.pausa ? 'pausa' : S.pant;
   if (P === 'ruleta') {
@@ -184,14 +221,19 @@ function botonMando(g, nuevo, dir) {
     if (nuevo(0)) tecla(' '); if (nuevo(1)) tecla('escape');
     return;
   }
-  if (P === 'jugando' || P === 'kaboom') { if (nuevo(9) || nuevo(1)) tecla('escape'); return; }
-  if (dir && ['menu', 'opciones', 'pausa', 'red'].includes(P)) tecla(dir);
+  if (P === 'jugando' || P === 'kaboom') {
+    if (nuevo(2)) pedirEspecial(online() ? R.slot : Math.min(g, 1));
+    if (nuevo(9) || nuevo(1)) tecla('escape');
+    return;
+  }
+  if (P === 'skins' && dir) { S.skFila = Math.min(g, 1); }
+  if (dir && ['menu', 'opciones', 'pausa', 'red', 'personaje', 'skins'].includes(P)) tecla(dir);
   if (nuevo(0) || nuevo(9)) tecla('enter');
   if (nuevo(1)) tecla('escape');
-  if (nuevo(3)) tecla(P === 'menu' ? (g === 0 ? 'c' : 'm') : 'c');
+  if (nuevo(3) && P === 'sala') tecla('c');
 }
 
-// Une mandos y toques en las entradas virtuales de J1/J2 (en LAN ambas mueven tu paleta).
+// Une mandos y toques en las entradas virtuales de J1/J2 (en red ambas mueven tu paleta).
 function actualizarControles() {
   const pads = leerMandos();
   for (let j = 0; j < 2; j++) {
@@ -206,53 +248,9 @@ function actualizarControles() {
   }
 }
 
-/* ---------- Botones en pantalla (táctil o ratón) ---------- */
-const caja = document.getElementById('botones');
-let firmaBotones = '';
-function botonesPantalla() {
-  const P = S.esperandoTecla ? 'espera' : S.pausa ? 'pausa' : S.pant;
-  const t = k => () => tecla(k);
-  if (P === 'menu') return [
-    ...MENU.map(m => ({ t: m.t, f: t(m.k) })),
-    { t: 'Skin J1', f: t('c') }, { t: 'Skin J2', f: t('m') },
-  ];
-  if (P === 'jugando' || P === 'kaboom') return online() ? [{ t: 'Salir', f: t('escape') }] : [{ t: 'Pausa', f: t('p') }];
-  if (P === 'pausa') return PAUSA.map((n, i) => ({ t: n, f: () => { S.pausaSel = i; tecla('enter'); } }));
-  if (P === 'opciones') return [
-    { t: '▲', f: t('arrowup') }, { t: '▼', f: t('arrowdown') }, { t: '◀', f: t('arrowleft') }, { t: '▶', f: t('arrowright') },
-    { t: 'Elegir', f: t('enter') }, { t: 'Volver', f: t('escape') },
-  ];
-  if (P === 'espera') return [{ t: 'Cancelar', f: t('escape') }];
-  if (P === 'ruleta') return [
-    ...[0, 1].flatMap(i => ['rojo', 'negro', 'oro'].map(c => ({ t: `J${i + 1} ${c}`, f: t(TECLAS_RULETA[i][c]) }))),
-    { t: 'J1 +10', f: t('w') }, { t: 'J1 −10', f: t('s') }, { t: 'J2 +10', f: t('arrowup') }, { t: 'J2 −10', f: t('arrowdown') },
-    { t: 'Girar', f: t(' ') }, { t: 'Salir', f: t('escape') },
-  ];
-  if (P === 'red') return [...opcionesRed().map(o => ({ t: o.t, f: o.f }))];
-  if (P === 'sala') return [
-    { t: 'Cambiar skin', f: t('c') },
-    ...(HUB.on && HUB.codigo ? [{ t: 'Copiar enlace', f: copiarEnlace }] : []),
-    { t: 'Empezar', f: t('enter') }, { t: 'Salir', f: t('escape') },
-  ];
-  return [{ t: 'Continuar', f: t('enter') }, { t: 'Menú', f: t('escape') }];
-}
 function copiarEnlace() {
   const url = enlaceSala();
   const listo = () => { R.msg = '¡Enlace copiado! Pásalo a tus amigos'; sonido('menu'); };
   if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(url).then(listo, () => { R.msg = url; });
   else R.msg = url;
-}
-function actualizarBotones() {
-  if (!caja || !caja.appendChild) return;
-  const P = S.esperandoTecla ? 'espera' : S.pausa ? 'pausa' : S.pant;
-  const firma = P + '|' + online() + '|' + HUB.on + '|' + HUB.codigo + '|' + (P === 'red' ? opcionesRed().length : 0);
-  if (firma === firmaBotones) return;
-  firmaBotones = firma;
-  caja.textContent = '';
-  botonesPantalla().forEach(bt => {
-    const el = document.createElement('button');
-    el.textContent = bt.t; el.tabIndex = -1;
-    el.addEventListener('pointerdown', e => { e.preventDefault(); bt.f(); });
-    caja.appendChild(el);
-  });
 }

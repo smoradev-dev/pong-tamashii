@@ -82,10 +82,10 @@ function arkBola(r) {
 function invBola(r, c) { sprite(S.f % 40 < 20 ? SPR1 : SPR2, -7, -6, 2, c); }
 
 const SKINS = [
-  { n: 'Tron',     c: '#00e5ff', gol: 'derezz',    pala: tronPala,   bola: tronBola },
-  { n: 'Snake',    c: '#44ff33', gol: 'serpiente', pala: snakePala,  bola: snakeBola },
-  { n: 'Tetris',   c: '#ff9900', gol: 'tetris',    pala: tetrisPala, bola: tetrisBola },
-  { n: 'Pac-Man',  c: '#ffd400', gol: 'waka',      pala: pacPala,    bola: pacBola },
-  { n: 'Arkanoid', c: '#cfd8ff', gol: 'ladrillos', pala: arkPala,    bola: arkBola },
-  { n: 'Invaders', c: '#cc55ff', gol: 'invasion',  pala: invPala,    bola: invBola },
+  { n: 'Tron',     c: '#00e5ff', gol: 'derezz',    pala: tronPala,   bola: tronBola,   g: 'Gol: todo se desintegra en fragmentos de luz' },
+  { n: 'Snake',    c: '#44ff33', gol: 'serpiente', pala: snakePala,  bola: snakeBola,  g: 'Gol: una serpiente cruza la pantalla' },
+  { n: 'Tetris',   c: '#ff9900', gol: 'tetris',    pala: tetrisPala, bola: tetrisBola, g: 'Gol: cuatro filas de bloques se borran' },
+  { n: 'Pac-Man',  c: '#ffd400', gol: 'waka',      pala: pacPala,    bola: pacBola,    g: 'Gol: un Pac-Man gigante se come los puntos' },
+  { n: 'Arkanoid', c: '#cfd8ff', gol: 'ladrillos', pala: arkPala,    bola: arkBola,    g: 'Gol: llueven ladrillos rotos' },
+  { n: 'Invaders', c: '#cc55ff', gol: 'invasion',  pala: invPala,    bola: invBola,    g: 'Gol: explosión pixelada con onda expansiva' },
 ];

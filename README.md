@@ -15,10 +15,30 @@ Pong con estética anime para 1 a 4 jugadores, hecho con HTML5 Canvas y JavaScri
 
 ## Controles
 
-- **Teclado:** J1 `W`/`S`, J2 `↑`/`↓` (se pueden cambiar en Opciones). `Esc` o `P` pausa.
-- **Pantalla táctil o ratón:** arrastra el dedo en tu mitad del campo.
-- **Mando:** palanca o cruceta para moverte, `A` aceptar, `B` volver, `Start` pausa, `Y` cambiar skin.
-- **Menús:** `↑`/`↓` y `Enter`, o los botones debajo del juego.
+- **Menús:** clic con el ratón, tocando la pantalla, `↑`/`↓` + `Enter`, o con el mando.
+- **Teclado:** J1 `W`/`S`, J2 `↑`/`↓`; Golpe de Ki: J1 `D`, J2 `←` (todo se puede cambiar en Opciones). `Esc` o `P` pausa.
+- **Pantalla táctil o ratón:** arrastra el dedo en tu mitad del campo; botón 気 para el Golpe de Ki y botón de pausa arriba a la derecha.
+- **Mando:** palanca o cruceta para moverte, `X` Golpe de Ki, `A` aceptar, `B` volver, `Start` pausa.
+
+## Personaje (RPG)
+
+Cada jugador (J1 y J2 de cada dispositivo) tiene **nivel**, **experiencia** y **puntos de habilidad**, que se guardan en el navegador.
+
+- **Experiencia:** golpear la pelota (+2), recoger un poder (+5), anotar (+10), ganar (+60) o perder (+25) una partida, y superar capítulos de la historia (+80 o más).
+- **Cada nivel da 1 punto** para mejorar 5 estadísticas (máximo 5 cada una). También se puede **entrenar** pagando 150 monedas por punto, y **reiniciar** los puntos gratis.
+
+| Estadística | Efecto por nivel |
+|---|---|
+| 力 Fuerza | la pelota sale más rápido de tu paleta (+1,5 %) y sube su velocidad máxima |
+| 速 Agilidad | tu paleta se mueve más rápido (+7 %) |
+| 守 Defensa | tu paleta es más alta (+6 %) |
+| 気 Espíritu | tus poderes duran más (+12 %) y el Ki se carga más rápido |
+| 運 Suerte | más monedas (+15 %) y más experiencia (+10 %) |
+
+- **必殺技 Golpe de Ki** (desde el nivel 3): cada golpe llena la barra de Ki junto a tu paleta. Con la barra llena, actívalo y tu siguiente golpe dispara la pelota a gran velocidad. Los rivales de la historia también lo usan.
+- Los rivales de la historia tienen nivel 1, 4, 8, 12 y 16.
+- En **Opciones → Mejoras RPG en 2 jugadores: NO** las partidas de 2 jugadores son parejas (sin estadísticas, ambos con Golpe de Ki).
+- En red, cada jugador lleva las estadísticas de su perfil J1.
 
 ## Jugar en red (sala con código)
 
@@ -60,12 +80,14 @@ js/nucleo.js      constantes, estado, opciones guardadas
 js/sonido.js      sonido sintetizado con Web Audio
 js/skins.js       texturas de paletas y pelotas
 js/contenido.js   poderes y capítulos de la historia
+js/rpg.js         perfiles, niveles, estadísticas, Golpe de Ki y pantalla Personaje
 js/efectos.js     partículas, efectos de gol, traducciones
 js/fisica.js      reglas, pelota, paletas, IA
 js/red.js         juego en red: salas con código, conexión directa, respaldo, predicción, ping
 js/ruleta.js      ruleta de monedas ficticias
-js/controles.js   teclado, menús, pausa, opciones, táctil, mandos
-js/dibujo.js      todo lo que se dibuja en pantalla
+js/controles.js   teclado, ratón, táctil, mandos, pausa y opciones
+js/dibujo.js      campo de juego: fondo, paletas, pelota, efectos, HUD
+js/interfaz.js    menús y pantallas clicables (menú, skins, opciones, sala…)
 js/main.js        bucle a 60 pasos por segundo fijos
 ```
 

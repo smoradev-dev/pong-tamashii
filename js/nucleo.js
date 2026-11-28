@@ -11,10 +11,11 @@ const leerLS = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k))
 const guardarLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
 /* ---------- Opciones (se guardan en el navegador) ---------- */
-const TECLAS_DEF = [{ arriba: 'w', abajo: 's' }, { arriba: 'arrowup', abajo: 'arrowdown' }];
-const OPC = Object.assign({ vol: 6, suave: false, teclas: null }, leerLS('pong_opciones', {}));
+const TECLAS_DEF = [{ arriba: 'w', abajo: 's', especial: 'd' }, { arriba: 'arrowup', abajo: 'arrowdown', especial: 'arrowleft' }];
+const OPC = Object.assign({ vol: 6, suave: false, rpgVs: true, teclas: null }, leerLS('pong_opciones', {}));
 const tecValida = t => Array.isArray(t) && t.length === 2 && t.every(e => e && typeof e.arriba === 'string' && typeof e.abajo === 'string');
 if (!tecValida(OPC.teclas)) OPC.teclas = TECLAS_DEF.map(t => ({ ...t }));
+OPC.teclas.forEach((t, i) => { if (typeof t.especial !== 'string') t.especial = TECLAS_DEF[i].especial; });   // opciones guardadas antes del Golpe de Ki
 if (!(OPC.vol >= 0 && OPC.vol <= 10)) OPC.vol = 6;
 const TECLAS = OPC.teclas;
 const guardarOpciones = () => guardarLS('pong_opciones', OPC);
@@ -31,7 +32,9 @@ const S = {
   items: [], spawn: 0,
   espera: 0, sigDir: 1,   // cuenta regresiva (en pasos de 1/60 s) antes del siguiente saque
   // Menús: cursor del menú principal, de opciones y de pausa.
-  menuSel: 0, opSel: 0, redSel: 0, pausa: false, pausaSel: 0, pausaT0: 0, volverDe: 'menu', pantPrevia: 'jugando', esperandoTecla: null,
+  menuSel: 0, opSel: 0, redSel: 0, skFila: 0, pjSel: 0, pjJug: 0, pjMsg: '', tactil: false,
+  // RPG: barra de Ki (0..100) y golpe especial armado de cada paleta.
+  ki: [0, 0, 0, 0], armado: [false, false, false, false], fuegoHasta: 0, pausa: false, pausaSel: 0, pausaT0: 0, volverDe: 'menu', pantPrevia: 'jugando', esperandoTecla: null,
   rul: { ang: 0, vel: 0, girando: false, apuesta: [10, 10], eleccion: [null, null], res: null, msg: ['', ''], jug: [false, false], segPrev: -1 },
 };
 const keys = {}, p = [0, 0, 0, 0].map(() => H / 2 - PH / 2), activo = [true, true, false, false];

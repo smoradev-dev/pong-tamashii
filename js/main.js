@@ -10,7 +10,6 @@ function tick() {
     if (pt.y > H + 10 || pt.x < -10) Object.assign(pt, nuevoPetalo(false));
   });
   actualizarControles();
-  actualizarBotones();
   const t = now(), cliente = online() && !soyHost();
   if (!cliente && !S.pausa) {
     if (S.pant === 'jugando') {
@@ -27,7 +26,7 @@ function tick() {
     else if (S.pant === 'ruleta') girarRuleta();
   }
   if (cliente && S.pant === 'jugando') pasoCliente();
-  if (S.pant === 'jugando' && !S.pausa && t < ef.turbo) boom(b.x + BS / 2, b.y + BS / 2, pick(['#fa0', '#f40', '#ff0']), 1, { v: 1, g: -0.05, L: 20, s: 5 });
+  if (S.pant === 'jugando' && !S.pausa && (t < ef.turbo || t < S.fuegoHasta)) boom(b.x + BS / 2, b.y + BS / 2, pick(['#fa0', '#f40', '#ff0']), 1, { v: 1, g: -0.05, L: 20, s: 5 });
   if (online()) red();
   if (S.tipeo < S.texto.length) S.tipeo += 0.6;
   if (S.cine && !cineAntes) sonido('cine');

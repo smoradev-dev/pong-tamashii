@@ -85,14 +85,18 @@ function dibRuleta() {
     x.textAlign = 'center'; x.fillStyle = SKINS[S.sk[i]].c; x.font = 'bold 16px monospace'; x.fillText(`J${i + 1}`, px, 110);
     x.font = '14px monospace'; x.fillStyle = '#fff';
     x.fillText(`${monedas[i]} monedas`, px, 135); x.fillText(`Apuesta: ${Ru.apuesta[i]}`, px, 160);
-    x.fillStyle = e ? COLR[e] : '#666'; x.fillRect(px - 50, 172, 100, 24);
-    x.fillStyle = e === 'oro' ? '#000' : '#fff'; x.fillText(e ? e.toUpperCase() : 'sin elegir', px, 189);
-    x.fillStyle = '#ffe680'; x.font = 'bold 14px monospace'; x.fillText(Ru.msg[i], px, 230);
-    x.fillStyle = '#99a'; x.font = '11px monospace';
-    x.fillText(i === 0 ? 'W/S: apuesta' : '↑/↓: apuesta', px, 262);
-    x.fillText(i === 0 ? 'Q rojo · E negro · R oro' : 'U rojo · I negro · O oro', px, 278);
+    x.font = '12px monospace'; x.fillStyle = '#ccc'; x.fillText(e ? `Apuesta a ${e.toUpperCase()}` : 'Elige un color:', px, 192);
+    const c = TECLAS_RULETA[i], libre = !Ru.girando;
+    boton('−', px - 78, 155, 26, () => tecla(c.menos), '#ff4d8a', 24, libre);
+    boton('+', px + 78, 155, 26, () => tecla(c.mas), '#ff4d8a', 24, libre);
+    ['rojo', 'negro', 'oro'].forEach((col, k) => boton(col.toUpperCase(), px + (k - 1) * 62, 222, 58, () => tecla(c[col]), COLR[col] === '#1b1b2a' ? '#555' : COLR[col], 26, libre));
+    x.textAlign = 'center'; x.fillStyle = '#ffe680'; x.font = 'bold 14px monospace'; x.fillText(Ru.msg[i], px, 258);
+    x.fillStyle = '#99a'; x.font = '10px monospace';
+    x.fillText(i === 0 ? 'Teclado: W/S apuesta · Q E R color' : 'Teclado: ↑/↓ apuesta · U I O color', px, 280);
   }
-  x.font = '13px monospace'; x.fillStyle = '#ccc';
-  x.fillText(Ru.girando ? 'Girando...' : (Ru.res ? `Salió: ${Ru.res.toUpperCase()} · Espacio: otra vez · Esc: menú` : 'Espacio: girar · Esc: menú'), W / 2, H - 8);
+  if (!Ru.girando) zona(cx - rad, cy - rad, rad * 2, rad * 2, () => tecla(' '));
+  boton('Salir', 60, 30, 90, () => tecla('escape'), '#ff4d8a', 30, !Ru.girando);
+  x.textAlign = 'center'; x.font = '13px monospace'; x.fillStyle = '#ccc';
+  x.fillText(Ru.girando ? 'Girando...' : (Ru.res ? `Salió: ${Ru.res.toUpperCase()} · toca la ruleta o Espacio para otra vez` : 'Toca la ruleta o pulsa Espacio para girar'), W / 2, H - 8);
   dibParticulas();
 }

@@ -15,6 +15,7 @@ const TRAD = {
   '決まる!?': '¿entra?', '魂': 'alma', '運': 'suerte',
   '巨': 'gigante', '小': 'encoger', '氷': 'congelar', '速': 'turbo',
   '一時停止': 'pausa', '設定': 'opciones', '対戦ロビー': 'sala de combate', 'ルーレット': 'ruleta',
+  'レベルアップ!': '¡subiste de nivel!', '必殺!': '¡golpe especial!', '気合!': '¡ki cargado!',
 };
 const kanji = (t, c) => { efectos = efectos.filter(e => e.tipo !== 'kanji'); fx({ tipo: 'kanji', t, c, dur: 60 }); };
 
@@ -59,6 +60,21 @@ const VIS = {
     boom(px + rnd(-30, 30), py + rnd(-50, 50), null, 25, { v: 6, g: 0.05, s: 6 });
     fx({ tipo: 'anillo', x: px, y: py, c: pick(['#fff', '#ff0', '#f80']), dur: 30, r: 140 });
     shake = Math.max(shake, 10); sonido('chispazo');
+  },
+  // Golpe de Ki: aviso al armarlo y explosión de energía al golpear la pelota.
+  cargaKi: i => {
+    S.armado[i] = true;
+    kanji('気合!', '#ffb347'); sonido('cine');
+    fx({ tipo: 'anillo', x: PX[i] + PW / 2, y: p[i] + PH / 2, c: '#ffb347', dur: 30, r: 70 });
+  },
+  especial: (i, by) => {
+    S.armado[i] = false; S.ki[i] = 0; S.fuegoHasta = now() + 1500;
+    const c = SKINS[S.sk[i]].c, bx = i % 2 === 0 ? PX[i] + PW : PX[i];
+    kanji('必殺!', '#ff7a00');
+    fx({ tipo: 'corte', t: '¡GOLPE DE KI!', k: '気', c, dir: i % 2 === 0 ? 1 : -1, dur: 55 });
+    fx({ tipo: 'anillo', x: bx, y: by, c: '#ffb347', dur: 40, r: 200 });
+    boom(bx, by, '#ffb347', 50, { v: 8, g: 0 }); boom(bx, by, c, 30, { v: 6, g: 0 });
+    shake = 18; S.flash = 0.5; S.impacto = 3; sonido('explosion');
   },
   kanji: (t, c) => kanji(t, c),
   fiesta: () => { boom(W / 2, H / 2, null, 120, { v: 8 }); sonido('fanfarria'); },

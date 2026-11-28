@@ -56,12 +56,15 @@ function cerrarConexiones() {
 }
 function prepararSala() {
   cerrarConexiones();
+  if (!online()) R.skLocal = S.sk.slice();          // en red las skins las reparte la sala; al salir se restauran
+  R.perfilRed = [null, null, null, null];
   S.modo = 'lan'; S.pant = 'sala'; S.texto = ''; S.pausa = false;
   R.slot = -1; R.host = -1; R.jug = [null, null, null, null]; R.via = null; R.rtt = 0; HUB.codigo = '';
 }
 function salirLan() {
   cerrarConexiones();
   S.modo = 'versus'; S.pant = 'menu'; S.cine = false; S.pausa = false; setActivo([true, true, false, false]);
+  if (R.skLocal) S.sk = R.skLocal.slice();
 }
 function mandar(o) {
   const txt = JSON.stringify(o);
@@ -79,7 +82,7 @@ function crearSala(intento = 0) {
   prepararSala();
   const codigo = nuevoCodigo();
   HUB.codigo = codigo; HUB.on = true;
-  R.slot = 0; R.host = 0; R.jug = [S.sk[0], null, null, null]; HUB.via = ['anfitrión', null, null, null];
+  R.slot = 0; R.host = 0; R.jug = [R.skLocal ? R.skLocal[0] : S.sk[0], null, null, null]; HUB.via = ['anfitrión', null, null, null];
   R.msg = 'Creando la sala...';
   let lista = false;
   const listo = () => { if (!lista) { lista = true; R.msg = ''; } };
@@ -140,7 +143,7 @@ function hubRecibe(key, d) {
   try { m = typeof d === 'string' ? JSON.parse(d) : d; } catch (e) { return; }
   if (!m || typeof m !== 'object') return;
   if (m.t === 'sk') { R.jug[c.slot] = (Number(m.sk) || 0) % SKINS.length; hubLobby(); return; }
-  if (m.t !== 'y' && m.t !== 'ping') return;          // los clientes solo envían su posición y pings
+  if (!['y', 'ping', 'perfil', 'esp'].includes(m.t)) return;   // lo único que pueden enviar los jugadores
   m.slot = c.slot; recibirRed(m);
 }
 function hubSale(key) {
@@ -231,7 +234,14 @@ function conectar() {
 
 /* ---------- Mensajes del juego (iguales para las tres conexiones) ---------- */
 function recibirRed(m) {
-  if (m.t === 'hola') { R.slot = m.slot; R.msg = ''; }
+  if (m.t === 'hola') {
+    R.slot = m.slot; R.msg = '';
+    // Al entrar: la skin elegida en "Skins" y las estadísticas del personaje (perfil J1).
+    mandar({ t: 'sk', sk: R.skLocal ? R.skLocal[0] : S.sk[0] });
+    mandar({ t: 'perfil', p: resumenPerfil(perfiles[0]) });
+  }
+  if (m.t === 'perfil' && soyHost() && m.slot >= 0 && m.slot < 4) R.perfilRed[m.slot] = limpiarStats(m.p);
+  if (m.t === 'esp' && soyHost() && m.slot >= 0 && m.slot < 4) intentarEspecial(m.slot);
   if (m.t === 'lleno') R.msg = 'La sala está llena o la partida ya empezó';
   if (m.t === 'lobby') {
     const eraHost = soyHost();
@@ -253,6 +263,7 @@ function snapshot() {
   const t = now(), rel = v => Math.round(Math.max(0, v - t));
   return {
     t: 'st', pant: S.pant, s: S.s, p: p.map(r1), b: { x: r1(b.x), y: r1(b.y), vx: r1(b.vx), vy: r1(b.vy) },
+    rpg: [0, 1, 2, 3].map(statsDe), ki: S.ki.map(Math.round), armado: S.armado,
     ult: S.ult, cine: S.cine, espera: S.espera, destruido: S.destruido, perdedor: S.perdedor, ganador: S.ganador, kt: S.kt, activo, sk: S.sk,
     items: S.items.map(it => ({ x: r1(it.x), y: r1(it.y), tipo: it.tipo, e: S.f - it.f0 })),
     ef: { gigante: ef.gigante.map(rel), encoger: ef.encoger.map(rel), congelar: ef.congelar.map(rel), turbo: rel(ef.turbo), escudo: ef.escudo },
@@ -274,6 +285,8 @@ function aplicar(m) {
   const t = now(), antes = S.pant;
   S.pant = m.pant;
   if (m.pant === 'sala') return;
+  if (m.pant === 'fin_vs' && antes !== 'fin_vs') xpFinRed(m.ganador);
+  R.rpg = m.rpg; S.ki = m.ki; S.armado = m.armado;
   S.s = m.s; S.ult = m.ult; S.cine = m.cine; S.espera = m.espera; S.destruido = m.destruido; S.perdedor = m.perdedor; S.ganador = m.ganador; S.kt = m.kt;
   setActivo(m.activo); m.sk.forEach((v, i) => S.sk[i] = v);
   // La paleta propia la controla este cliente; solo se toma la del anfitrión al empezar.
@@ -291,9 +304,9 @@ function aplicar(m) {
 function pasoCliente() {
   const i = R.slot;
   if (i >= 0 && activo[i] && now() >= ef.congelar[i]) {
-    const e = controlPropio();
-    if (e.up) p[i] -= SPEED;
-    if (e.down) p[i] += SPEED;
+    const e = controlPropio(), v = velPaleta(i);
+    if (e.up) p[i] -= v;
+    if (e.down) p[i] += v;
     p[i] = Math.max(0, Math.min(H - altura(i), p[i]));
   }
   moverBola(factorLento(), true);

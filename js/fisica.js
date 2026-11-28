@@ -1,5 +1,7 @@
 // Física y reglas: paletas, pelota, poderes, goles, IA del modo historia.
-const altura = i => PH * (now() < ef.gigante[i] ? 1.8 : 1) * (now() < ef.encoger[i] ? 0.55 : 1);
+// Altura de la paleta: poderes + estadística Defensa (+6 % por nivel).
+const altura = i => PH * (now() < ef.gigante[i] ? 1.8 : 1) * (now() < ef.encoger[i] ? 0.55 : 1) * (1 + 0.06 * statsDe(i).tam);
+const velPaleta = i => SPEED * (1 + 0.07 * statsDe(i).agi);   // Agilidad: +7 % por nivel
 
 function servir(d) { b = { x: W / 2, y: H / 2, vx: 6 * d, vy: rnd(-3, 3) }; trail = []; S.ult = d > 0 ? 0 : 1; }
 // Deja la pelota quieta en el centro y saca tras 3 segundos (el contador avanza en main.js).
@@ -7,19 +9,25 @@ function esperarSaque(d) {
   S.espera = 180; S.sigDir = d;
   b = { x: W / 2 - BS / 2, y: H / 2 - BS / 2, vx: 0, vy: 0 }; trail = []; S.ult = d > 0 ? 0 : 1;
 }
+// Monedas para el jugador i de este dispositivo; la Suerte da +15 % por nivel.
 function ganar(i, n) {
-  if (online() || (S.modo === 'historia' && i === 1)) return;
+  if (online() || (S.modo === 'historia' && i === 1)) return 0;
+  n = Math.round(n * (1 + 0.15 * perfiles[i].sue));
   monedas[i] += n; guardar();
+  return n;
 }
 
 function activar(i, tipo) {
   const t = now(), eq = i % 2, rivales = [0, 1, 2, 3].filter(j => j % 2 !== eq);
-  if (tipo === 'gigante') ef.gigante[i] = t + 5000;
-  if (tipo === 'encoger') rivales.forEach(j => ef.encoger[j] = t + 5000);
-  if (tipo === 'congelar') rivales.forEach(j => ef.congelar[j] = t + 1800);
-  if (tipo === 'turbo') ef.turbo = t + 3000;
+  const dur = 1 + 0.12 * statsDe(i).esp;   // Espíritu: los poderes duran más
+  if (tipo === 'gigante') ef.gigante[i] = t + 5000 * dur;
+  if (tipo === 'encoger') rivales.forEach(j => ef.encoger[j] = t + 5000 * dur);
+  if (tipo === 'congelar') rivales.forEach(j => ef.congelar[j] = t + 1800 * dur);
+  if (tipo === 'turbo') ef.turbo = t + 3000 * dur;
   if (tipo === 'escudo') ef.escudo[eq] = true;
   vis('poder', i, tipo, b.x + BS / 2, b.y + BS / 2);
+  const j = jugadorDeEquipo(eq);
+  if (j !== null && (S.modo !== 'historia' || i === 0)) darXP(j, 5, PX[i] + PW / 2, p[i] - 10);
 }
 function escudar(eq) {
   b.x = eq === 0 ? 10 : W - 10 - BS; b.vx = -b.vx; ef.escudo[eq] = false; S.ult = eq;
@@ -31,6 +39,8 @@ function punto(eq, d) {
   const gx = d > 0 ? W - 20 : 20, gy = Math.max(30, Math.min(H - 30, b.y + BS / 2));
   vis('gol', eq, gx, gy);
   ganar(eq, 5);
+  const jx = jugadorDeEquipo(eq);
+  if (jx !== null) darXP(jx, 10, gx < W / 2 ? 90 : W - 90, gy);
   if (S.s[eq] >= META) {
     // Punto decisivo: las paletas del equipo perdedor explotan.
     const L = 1 - eq;
@@ -52,15 +62,35 @@ function final(i) {
   S.ganador = i;
   vis('fiesta');
   if (S.modo === 'historia') {
-    if (i === 0) { S.pant = 'capfin'; setTexto(cap().fin); ganar(0, 40); }
-    else { S.pant = 'derrota'; setTexto('¡Jajaja! Vuelve cuando seas más fuerte.'); sonido('perder'); }
-  } else if (online()) { S.pant = 'fin_vs'; setTexto(''); }
-  else { S.pant = 'fin_vs'; setTexto(`+50 monedas para el Jugador ${i + 1}`); ganar(i, 50); }
+    if (i === 0) {
+      S.pant = 'capfin';
+      const m = ganar(0, 40), xp = darXP(0, 80 + 40 * Math.min(S.cap, 4));
+      setTexto(`${cap().fin}\n+${m} monedas · +${xp} XP`);
+    } else {
+      S.pant = 'derrota';
+      const xp = darXP(0, 20);
+      setTexto(`¡Jajaja! Vuelve cuando seas más fuerte.\n+${xp} XP por el esfuerzo. Mejora a tu personaje.`);
+      sonido('perder');
+    }
+  } else if (online()) {
+    S.pant = 'fin_vs'; setTexto(''); xpFinRed(i);
+  } else {
+    S.pant = 'fin_vs';
+    const m = ganar(i, 50), xg = darXP(i, 60), xpp = darXP(1 - i, 25);
+    setTexto(`J${i + 1}: +${m} monedas y +${xg} XP\nJ${2 - i}: +${xpp} XP`);
+  }
+}
+// En red, cada dispositivo da la XP de fin de partida a su propio jugador (perfil J1).
+function xpFinRed(eqGanador) {
+  if (R.slot < 0) return;
+  const gane = R.slot % 2 === eqGanador, n = darXP(0, gane ? 60 : 25);
+  setTexto(`${gane ? '¡Ganaste!' : 'Perdiste, pero aprendiste.'} +${n} XP`);
 }
 
 function reiniciar() {
   S.s = [0, 0]; S.acc = 0; parts = []; trail = []; efectos = []; S.items = []; S.spawn = 0;
   S.cine = false; S.destruido = -1; S.zoom = 0; S.pausa = false; S.espera = 0;
+  S.ki = [0, 0, 0, 0]; S.armado = [false, false, false, false]; S.fuegoHasta = 0;
   ef.gigante = [0, 0, 0, 0]; ef.encoger = [0, 0, 0, 0]; ef.congelar = [0, 0, 0, 0]; ef.turbo = 0; ef.escudo = [false, false];
   p.forEach((_, i) => p[i] = H / 2 - PH / 2);
 }
@@ -71,6 +101,7 @@ function ia() {
   const objetivo = b.vx > 0 ? b.y + BS / 2 - altura(1) / 2 : H / 2 - altura(1) / 2;
   const v = cap().ia;
   p[1] += Math.max(-v, Math.min(v, objetivo - p[1]));
+  if (S.ki[1] >= 100 && b.vx > 0) intentarEspecial(1);   // los rivales también usan su Golpe de Ki
 }
 
 // La cámara cinemática solo se activa cuando la pelota ya cruzó la línea de la última paleta.
@@ -99,9 +130,9 @@ function paso() {
     if (!activo[i] || t < ef.congelar[i]) continue;
     if (S.modo === 'historia' && i === 1) { ia(); continue; }
     if (online() && i !== R.slot) { if (entradas[i].y !== undefined) p[i] = entradas[i].y; continue; }
-    const e = entrada(i);
-    if (e.up) p[i] -= SPEED;
-    if (e.down) p[i] += SPEED;
+    const e = entrada(i), v = velPaleta(i);
+    if (e.up) p[i] -= v;
+    if (e.down) p[i] += v;
   }
   p.forEach((y, i) => p[i] = Math.max(0, Math.min(H - altura(i), y)));
   if (S.espera > 0) return;   // durante la cuenta regresiva solo se mueven las paletas
@@ -146,9 +177,13 @@ function paso() {
 }
 
 function rebote(i, bx) {
+  const st = statsDe(i), tope = 14 + st.fue;             // Fuerza: más aceleración y más velocidad máxima
   b.x = bx;
-  b.vx = Math.max(-14, Math.min(14, -b.vx * 1.05));
+  b.vx = Math.max(-tope, Math.min(tope, -b.vx * (1.05 + 0.015 * st.fue)));
   b.vy = Math.max(-9, Math.min(9, b.vy + (b.y + BS / 2 - p[i] - altura(i) / 2) / 12));
   S.ult = i;
   vis('rebote', i, b.y + BS / 2);
+  if (!golpeEspecial(i)) cargarKi(i);
+  const j = jugadorDeEquipo(i % 2);
+  if (j !== null && (S.modo !== 'historia' || i === 0)) darXP(j, 2);
 }

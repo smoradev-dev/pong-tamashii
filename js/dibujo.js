@@ -54,6 +54,11 @@ function dibEfectos(pantalla) {
   efectos.forEach(e => {
     if (PANTALLA.has(e.tipo) !== pantalla || e.age < 0) return;
     const k = e.age / e.dur;
+    if (e.tipo === 'flota') {
+      x.globalAlpha = Math.max(0, 1 - k); x.textAlign = 'center'; x.font = 'bold 14px monospace';
+      x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,.8)'; x.strokeText(e.t, e.x, e.y - e.age * 0.6);
+      x.fillStyle = e.c; x.fillText(e.t, e.x, e.y - e.age * 0.6); x.globalAlpha = 1; x.lineWidth = 1;
+    }
     if (e.tipo === 'anillo') {
       x.globalAlpha = 1 - k; x.strokeStyle = e.c; x.lineWidth = Math.max(1, 8 * (1 - k));
       x.beginPath(); x.arc(e.x, e.y, e.r * (1 - Math.pow(1 - k, 3)), 0, Math.PI * 2); x.stroke();
@@ -160,9 +165,20 @@ function dibJuego(t) {
   for (let i = 0; i < 4; i++) {
     if (!activo[i] || S.destruido === i % 2) continue;
     const h = altura(i);
+    // Golpe de Ki armado: aura de fuego que late alrededor de la paleta.
+    if (S.armado[i]) {
+      x.save(); x.globalAlpha = 0.45 + 0.25 * Math.sin(t / 60); x.shadowBlur = 25; x.shadowColor = '#ff7a00';
+      x.fillStyle = '#ffb347'; x.fillRect(PX[i] - 5, p[i] - 5, PW + 10, h + 10); x.restore();
+    }
     x.save(); x.translate(PX[i] + PW / 2, p[i] + h / 2); x.scale(1 - S.sq[i] * 0.5, 1 + S.sq[i] * 0.3);
     dibPala(S.sk[i], h, t, t < ef.congelar[i]);
     x.restore();
+    // Barra de Ki junto a la paleta (del lado del centro del campo).
+    if (especialDesbloqueado(i)) {
+      const bx = i % 2 === 0 ? PX[i] + PW + 4 : PX[i] - 8, k = S.ki[i] / 100, lleno = k >= 1;
+      x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(bx, p[i], 4, h);
+      x.fillStyle = lleno && S.f % 20 < 10 ? '#fff6a0' : '#ffb347'; x.fillRect(bx, p[i] + h * (1 - k), 4, h * k);
+    }
     if (online() && i === R.slot) { x.fillStyle = '#fff'; x.font = 'bold 11px monospace'; x.textAlign = 'center'; x.fillText('TÚ', PX[i] + PW / 2, Math.max(12, p[i] - 6)); }
   }
   const turbo = t < ef.turbo;
@@ -171,7 +187,7 @@ function dibJuego(t) {
   x.save(); x.translate(b.x + BS / 2, b.y + BS / 2); x.rotate(S.ang);
   // Contorno oscuro + brillo: la pelota se distingue aunque pase sobre un cartel del mismo color.
   x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.arc(0, 0, BS * 0.85, 0, Math.PI * 2); x.fill();
-  if (turbo) { x.shadowBlur = 25; x.shadowColor = '#fa0'; x.fillStyle = 'rgba(255,140,0,.5)'; x.beginPath(); x.arc(0, 0, BS, 0, Math.PI * 2); x.fill(); x.shadowBlur = 0; }
+  if (turbo || t < S.fuegoHasta) { x.shadowBlur = 25; x.shadowColor = '#fa0'; x.fillStyle = 'rgba(255,140,0,.5)'; x.beginPath(); x.arc(0, 0, BS * (t < S.fuegoHasta ? 1.4 : 1), 0, Math.PI * 2); x.fill(); x.shadowBlur = 0; }
   SKINS[S.sk[S.ult]].bola(BS / 2, SKINS[S.sk[S.ult]].c, t);
   x.restore(); x.globalAlpha = 1;
 }
@@ -199,7 +215,8 @@ function hud(t) {
   [0, 1].forEach(i => {
     const px = W / 4 + i * W / 2;
     if (online()) x.fillText(i === 0 ? 'EQUIPO IZQ' : 'EQUIPO DER', px, 74);
-    else if (!(S.modo === 'historia' && i === 1)) x.fillText(`${monedas[i]} monedas`, px, 74);
+    else if (S.modo === 'historia' && i === 1) x.fillText(`Rival nivel ${statsDe(1).nivel}`, px, 74);
+    else x.fillText(`Nv ${statsDe(i).nivel} · ${monedas[i]} monedas`, px, 74);
   });
   x.font = '14px sans-serif';
   [0, 1].forEach(i => { x.fillStyle = SKINS[S.sk[i]].c; x.fillText(tags(i, t), W / 4 + i * W / 2, 94); });
@@ -253,167 +270,4 @@ function cara(cx, cy, pelo, ojos) {
     x.strokeStyle = '#000'; x.lineWidth = 2; x.beginPath(); x.moveTo(cx + s * 4, cy - 6); x.lineTo(cx + s * 20, cy - 10); x.stroke();
   }
   x.strokeStyle = '#a33'; x.beginPath(); x.moveTo(cx - 6, cy + 24); x.lineTo(cx + 6, cy + 22); x.stroke(); x.lineWidth = 1;
-}
-
-function panel(titulo, color, pie) {
-  x.fillStyle = 'rgba(0,0,0,0.82)'; x.fillRect(60, 90, W - 120, 220);
-  x.strokeStyle = color; x.lineWidth = 3; x.strokeRect(60, 90, W - 120, 220); x.lineWidth = 1;
-  x.textAlign = 'center'; x.fillStyle = color; x.font = `bold ${26 + Math.sin(now() / 150) * 2}px monospace`;
-  x.fillText(titulo, W / 2, 135);
-  x.fillStyle = '#eee'; x.font = '16px monospace'; x.textAlign = 'left';
-  S.texto.slice(0, Math.floor(S.tipeo)).split('\n').forEach((l, k) => x.fillText(l, 90, 180 + k * 28));
-  x.textAlign = 'center'; x.fillStyle = '#aab'; x.font = '14px monospace';
-  x.fillText(pie, W / 2, 290);
-  if (S.modo === 'historia' && ['intro', 'capfin', 'derrota'].includes(S.pant)) cara(W - 150, 205, cap().pelo, cap().ojos);
-}
-
-function menu(t) {
-  x.textAlign = 'center';
-  ['P', 'O', 'N', 'G', ' ', '魂'].forEach((ch, k) => {
-    x.font = k === 5 ? 'bold 70px sans-serif' : 'bold 64px monospace';
-    x.fillStyle = `hsl(${(t / 10 + k * 50) % 360},100%,62%)`; x.lineWidth = 6; x.strokeStyle = '#000';
-    const px = W / 2 + (k - 2.5) * 62, py = 80 + Math.sin(t / 200 + k) * 8;
-    x.strokeText(ch, px, py); x.fillText(ch, px, py);
-  });
-  x.lineWidth = 1;
-  subtitulo('(alma)', W / 2 + 2.5 * 62, 98, 11, '#ffb7c5');
-  x.font = 'bold 13px monospace'; x.fillStyle = '#ffb7c5'; x.fillText('～ TAMASHII EDITION ～', W / 2, 106);
-  MENU.forEach((m, i) => {
-    const y = 138 + i * 34, sel = i === S.menuSel;
-    if (sel) { x.fillStyle = `rgba(255,77,138,${0.25 + 0.1 * Math.sin(t / 150)})`; x.fillRect(W / 2 - 170, y - 20, 340, 37); }
-    x.font = sel ? 'bold 18px monospace' : '17px monospace'; x.fillStyle = sel ? '#fff' : '#bbc';
-    x.fillText(`${sel ? '▶ ' : ''}[${m.k.toUpperCase()}] ${m.t}`, W / 2, y);
-    if (sel) { x.font = '11px monospace'; x.fillStyle = '#ffb7c5'; x.fillText(m.d, W / 2, y + 13); }
-  });
-  x.font = '11px monospace'; x.fillStyle = '#99a';
-  x.fillText('↑/↓ o mando para elegir · Enter / A para entrar', W / 2, 300);
-  x.fillText('Skins inspiradas en Tron, Snake, Tetris, Pac-Man, Arkanoid e Invaders', W / 2, 318);
-  for (let i = 0; i < 2; i++) {
-    const sk = SKINS[S.sk[i]], px = i === 0 ? 100 : W - 100;
-    x.save(); x.translate(px - 20, 230); dibPala(S.sk[i], 100, t, false); x.restore();
-    x.save(); x.translate(px + 22, 230); x.rotate(t / 300); sk.bola(10, sk.c, t); x.restore();
-    x.textAlign = 'center'; x.font = 'bold 15px monospace'; x.fillStyle = sk.c; x.fillText(`J${i + 1}: ${sk.n}`, px, 310);
-    x.font = '12px monospace'; x.fillStyle = '#ccc';
-    x.fillText(`[${i === 0 ? 'C' : 'M'}] cambiar skin`, px, 328); x.fillText(`${monedas[i]} monedas`, px, 346);
-  }
-}
-
-function dibOpciones(t) {
-  x.textAlign = 'center'; x.font = 'bold 28px sans-serif'; x.fillStyle = '#ffb7c5';
-  x.fillText('設定 · OPCIONES', W / 2, 38);
-  subtitulo('(settei = configuración)', W / 2, 54, 10, '#ffb7c5');
-  listaOpciones().forEach((o, i) => {
-    const y = 85 + i * 34, sel = i === S.opSel;
-    if (sel) { x.fillStyle = `rgba(255,77,138,${0.25 + 0.1 * Math.sin(t / 150)})`; x.fillRect(120, y - 22, W - 240, 30); }
-    x.font = sel ? 'bold 16px monospace' : '16px monospace';
-    x.textAlign = 'left'; x.fillStyle = sel ? '#fff' : '#bbc'; x.fillText(o.t, 140, y);
-    x.textAlign = 'right'; x.fillStyle = o.tipo === 'vol' ? '#ffd400' : '#8ef'; x.fillText(o.v, W - 140, y);
-  });
-  x.textAlign = 'center'; x.font = '11px monospace'; x.fillStyle = '#99a';
-  x.fillText('↑/↓ elegir · ←/→ o Enter cambiar · Esc volver', W / 2, H - 28);
-  x.fillText('Mando: palanca o cruceta, A aceptar, B volver, Start pausa · Táctil: arrastra en tu mitad', W / 2, H - 12);
-  if (S.esperandoTecla) {
-    x.fillStyle = 'rgba(0,0,0,.85)'; x.fillRect(0, 0, W, H);
-    x.fillStyle = '#fff'; x.font = 'bold 22px monospace'; x.fillText('Pulsa la nueva tecla...', W / 2, H / 2);
-    x.font = '13px monospace'; x.fillStyle = '#aab'; x.fillText('Esc para cancelar (Enter, Espacio y P están reservadas)', W / 2, H / 2 + 28);
-  }
-}
-
-function dibPausa(t) {
-  x.fillStyle = 'rgba(0,0,0,.7)'; x.fillRect(0, 0, W, H);
-  x.textAlign = 'center'; x.font = 'bold 40px sans-serif'; x.fillStyle = '#fff'; x.fillText('一時停止 · PAUSA', W / 2, 115);
-  subtitulo('(ichiji teishi = pausa)', W / 2, 138, 12, '#ffb7c5');
-  PAUSA.forEach((n, i) => {
-    const y = 190 + i * 40, sel = i === S.pausaSel;
-    if (sel) { x.fillStyle = `rgba(255,77,138,${0.3 + 0.1 * Math.sin(t / 150)})`; x.fillRect(W / 2 - 140, y - 24, 280, 34); }
-    x.font = sel ? 'bold 20px monospace' : '19px monospace'; x.fillStyle = sel ? '#fff' : '#bbc';
-    x.fillText((sel ? '▶ ' : '') + n, W / 2, y);
-  });
-  x.font = '12px monospace'; x.fillStyle = '#99a'; x.fillText('Esc o P para continuar', W / 2, H - 20);
-}
-
-function sala(t) {
-  x.textAlign = 'center'; x.font = 'bold 28px sans-serif'; x.fillStyle = `hsl(${S.f * 3 % 360},100%,65%)`;
-  x.fillText('対戦ロビー · SALA LAN', W / 2, 36);
-  subtitulo('(taisen robī = sala de combate)', W / 2, 52, 10, '#ffb7c5');
-  x.font = '12px monospace'; x.fillStyle = '#ccd';
-  if (HUB.codigo) {
-    x.font = 'bold 16px monospace'; x.fillStyle = '#fff';
-    x.fillText(`CÓDIGO DE SALA: ${HUB.codigo}`, W / 2, 72);
-  } else if (typeof location !== 'undefined' && location.host) x.fillText(`Conectado a ${location.host}`, W / 2, 70);
-  for (let k = 0; k < 4; k++) {
-    const cx = 100 + k * 200, oc = R.jug[k] !== null && R.jug[k] !== undefined;
-    x.strokeStyle = oc ? SKINS[S.sk[k]].c : '#555'; x.setLineDash(oc ? [] : [6, 6]); x.lineWidth = 2;
-    x.strokeRect(cx - 80, 82, 160, 196); x.setLineDash([]); x.lineWidth = 1;
-    x.fillStyle = '#aab'; x.font = '12px monospace';
-    x.fillText(`J${k + 1} · ${k % 2 === 0 ? 'IZQ' : 'DER'} · ${k < 2 ? 'atrás' : 'adelante'}`, cx, 102);
-    if (oc) {
-      x.save(); x.translate(cx - 20, 180); dibPala(S.sk[k], 90, t, false); x.restore();
-      x.save(); x.translate(cx + 22, 180); x.rotate(t / 300); SKINS[S.sk[k]].bola(10, SKINS[S.sk[k]].c, t); x.restore();
-      x.fillStyle = SKINS[S.sk[k]].c; x.font = 'bold 14px monospace'; x.fillText(SKINS[S.sk[k]].n, cx, 250);
-      x.fillStyle = '#fff'; x.font = '12px monospace'; x.fillText(`${R.slot === k ? 'TÚ ' : ''}${R.host === k ? '★ anfitrión' : ''}`, cx, 268);
-      if (R.via && R.via[k] && R.host !== k) { x.font = '10px monospace'; x.fillStyle = R.via[k] === 'directa' ? '#6f6' : '#fd4'; x.fillText(`conexión ${R.via[k]}`, cx, 120); }
-    } else { x.fillStyle = '#666'; x.font = '13px monospace'; x.fillText('esperando...', cx, 185); }
-  }
-  const tunel = !HUB.codigo && typeof location !== 'undefined' && /trycloudflare\.com/.test(location.hostname);
-  x.font = 'bold 14px monospace'; x.fillStyle = '#ffe680';
-  const aviso = R.msg || (soyHost() && HUB.codigo ? 'Comparte el código o el enlace: los demás eligen "Unirse con código"' : '')
-    || (soyHost() && tunel ? 'Consejo: el anfitrión juega con menos lag abriendo http://localhost:8081' : '');
-  x.fillText(aviso, W / 2, 305);
-  x.font = '13px monospace'; x.fillStyle = '#ccc';
-  x.fillText('C: cambiar tu skin · W/S, ↑/↓, mando o dedo para jugar · Esc: salir', W / 2, 335);
-  const n = R.jug.filter(v => v !== null).length;
-  x.fillStyle = '#fff';
-  x.fillText(soyHost() ? (n >= 2 ? 'Espacio: ¡empezar la partida!' : 'Esperando al menos 2 jugadores...') : (R.slot >= 0 ? 'El anfitrión inicia la partida' : ''), W / 2, 360);
-}
-
-function dibRed(t) {
-  x.textAlign = 'center'; x.font = 'bold 28px sans-serif'; x.fillStyle = '#ffb7c5';
-  x.fillText('オンライン · JUGAR EN RED', W / 2, 44);
-  subtitulo('(onrain = en línea)', W / 2, 60, 10, '#ffb7c5');
-  opcionesRed().forEach((o, i) => {
-    const y = 110 + i * 46, sel = i === (S.redSel || 0);
-    if (sel) { x.fillStyle = `rgba(255,77,138,${0.25 + 0.1 * Math.sin(t / 150)})`; x.fillRect(W / 2 - 220, y - 22, 440, 40); }
-    x.font = sel ? 'bold 18px monospace' : '17px monospace'; x.fillStyle = sel ? '#fff' : '#bbc';
-    x.fillText((sel ? '▶ ' : '') + o.t, W / 2, y);
-    if (o.d) { x.font = '11px monospace'; x.fillStyle = '#ffb7c5'; x.fillText(o.d, W / 2, y + 14); }
-  });
-  x.font = '12px monospace'; x.fillStyle = '#99a';
-  x.fillText('La conexión es directa entre navegadores; si tu red la bloquea,', W / 2, H - 52);
-  x.fillText('se usa el servidor de respaldo automáticamente (si está configurado).', W / 2, H - 36);
-  x.font = 'bold 13px monospace'; x.fillStyle = '#ffe680'; x.fillText(R.msg, W / 2, H - 12);
-}
-
-function draw(t) {
-  x.save();
-  const sh = OPC.suave ? shake * 0.3 : shake;
-  if (sh) x.translate(rnd(-sh, sh) / 2, rnd(-sh, sh) / 2);
-  fondo(t);
-  if (S.pant === 'menu') menu(t);
-  else if (S.pant === 'ruleta') dibRuleta(t);
-  else if (S.pant === 'sala') sala(t);
-  else if (S.pant === 'red') dibRed(t);
-  else if (S.pant === 'opciones') dibOpciones(t);
-  else {
-    x.save(); camara(); mundo(t); x.restore();
-    hud(t);
-    cine(S.zoom);
-    if (S.pant === 'intro') panel(cap().t, '#00e5ff', 'Espacio para empezar');
-    if (S.pant === 'capfin') panel('¡Capítulo superado! +40 monedas', '#ffd400', 'Espacio para continuar');
-    if (S.pant === 'derrota') panel('DERROTA', '#ff5555', 'Espacio para reintentar el capítulo');
-    if (S.pant === 'fin_vs') {
-      if (online()) panel(`¡Gana el equipo ${S.ganador === 0 ? 'IZQUIERDO' : 'DERECHO'}!`, SKINS[S.sk[S.ganador]].c, soyHost() ? 'Espacio: volver a la sala' : 'Esperando al anfitrión...');
-      else panel(`¡Gana el Jugador ${S.ganador + 1}!`, SKINS[S.sk[S.ganador]].c, 'Espacio para volver al menú');
-    }
-    if (S.pant === 'fin_historia') panel('¡HISTORIA COMPLETADA!', '#ffd400', 'Espacio para volver al menú');
-    if (S.pausa) dibPausa(t);
-  }
-  dibEfectos(true);
-  if (S.pant !== 'menu' && S.pant !== 'ruleta' && S.pant !== 'sala' && S.pant !== 'opciones' && capaJuegoEncima()) {
-    x.save(); camara(); dibJuego(t); x.restore();
-  }
-  const fl = OPC.suave ? S.flash * 0.2 : S.flash;
-  if (fl > 0.01) { x.fillStyle = `rgba(255,255,255,${fl})`; x.fillRect(-30, -30, W + 60, H + 60); }
-  if (S.impacto > 0 && !OPC.suave) { x.globalCompositeOperation = 'difference'; x.fillStyle = '#fff'; x.fillRect(-30, -30, W + 60, H + 60); x.globalCompositeOperation = 'source-over'; }
-  x.restore();
 }
