@@ -31,7 +31,7 @@ const S = {
   items: [], spawn: 0,
   espera: 0, sigDir: 1,   // cuenta regresiva (en pasos de 1/60 s) antes del siguiente saque
   // Menús: cursor del menú principal, de opciones y de pausa.
-  menuSel: 0, opSel: 0, pausa: false, pausaSel: 0, pausaT0: 0, volverDe: 'menu', pantPrevia: 'jugando', esperandoTecla: null,
+  menuSel: 0, opSel: 0, redSel: 0, pausa: false, pausaSel: 0, pausaT0: 0, volverDe: 'menu', pantPrevia: 'jugando', esperandoTecla: null,
   rul: { ang: 0, vel: 0, girando: false, apuesta: [10, 10], eleccion: [null, null], res: null, msg: ['', ''], jug: [false, false], segPrev: -1 },
 };
 const keys = {}, p = [0, 0, 0, 0].map(() => H / 2 - PH / 2), activo = [true, true, false, false];

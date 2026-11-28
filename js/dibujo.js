@@ -95,7 +95,7 @@ function dibEfectos(pantalla) {
     if (e.tipo === 'corte') {
       const ent = Math.min(1, e.age / 8), sal = e.age > e.dur - 10 ? (e.age - (e.dur - 10)) / 10 : 0;
       x.save(); x.translate((1 - ent) * W * -e.dir + sal * W * e.dir, 0);
-      x.globalAlpha = 0.92; x.fillStyle = e.c;
+      x.globalAlpha = 0.8; x.fillStyle = e.c;
       x.beginPath(); x.moveTo(0, H / 2 - 45); x.lineTo(W, H / 2 - 75); x.lineTo(W, H / 2 + 15); x.lineTo(0, H / 2 + 45); x.closePath(); x.fill();
       x.fillStyle = 'rgba(0,0,0,.25)';
       for (let j = 0; j < 12; j++) { const sx = ((j * 90 + e.age * 25 * e.dir) % (W + 90) + W + 90) % (W + 90) - 90; x.fillRect(sx, H / 2 - 55, 30, 4); x.fillRect(sx + 40, H / 2 + 20, 50, 3); }
@@ -147,6 +147,16 @@ function mundo(t) {
   trail.forEach((q, k) => { x.globalAlpha = k / trail.length * 0.5; x.fillStyle = colEstela; x.fillRect(q.x - BS / 2, q.y - BS / 2, BS, BS); });
   x.globalAlpha = 1;
 
+  // Durante el juego, paletas y pelota se dibujan al final (encima de carteles y textos).
+  if (!capaJuegoEncima()) dibJuego(t);
+
+  dibParticulas();
+  if (turbo) { x.fillStyle = 'rgba(255,255,255,.15)'; for (let j = 0; j < 12; j++) x.fillRect(rnd(0, W), rnd(0, H), rnd(40, 160), 2); }
+}
+
+// Paletas y pelota. Mientras se juega van en la capa superior para que ningún cartel las tape.
+const capaJuegoEncima = () => (S.pant === 'jugando' || S.pant === 'kaboom') && !S.pausa;
+function dibJuego(t) {
   for (let i = 0; i < 4; i++) {
     if (!activo[i] || S.destruido === i % 2) continue;
     const h = altura(i);
@@ -155,16 +165,22 @@ function mundo(t) {
     x.restore();
     if (online() && i === R.slot) { x.fillStyle = '#fff'; x.font = 'bold 11px monospace'; x.textAlign = 'center'; x.fillText('TÚ', PX[i] + PW / 2, Math.max(12, p[i] - 6)); }
   }
-
+  const turbo = t < ef.turbo;
   const niebla = S.modo === 'historia' && cap().mod === 'niebla' && b.x > 120 && b.x < W - 120;
   x.globalAlpha = niebla ? 0.08 : 1;
   x.save(); x.translate(b.x + BS / 2, b.y + BS / 2); x.rotate(S.ang);
+  // Contorno oscuro + brillo: la pelota se distingue aunque pase sobre un cartel del mismo color.
+  x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.arc(0, 0, BS * 0.85, 0, Math.PI * 2); x.fill();
   if (turbo) { x.shadowBlur = 25; x.shadowColor = '#fa0'; x.fillStyle = 'rgba(255,140,0,.5)'; x.beginPath(); x.arc(0, 0, BS, 0, Math.PI * 2); x.fill(); x.shadowBlur = 0; }
   SKINS[S.sk[S.ult]].bola(BS / 2, SKINS[S.sk[S.ult]].c, t);
   x.restore(); x.globalAlpha = 1;
-
-  dibParticulas();
-  if (turbo) { x.fillStyle = 'rgba(255,255,255,.15)'; for (let j = 0; j < 12; j++) x.fillRect(rnd(0, W), rnd(0, H), rnd(40, 160), 2); }
+}
+function camara() {
+  const z = S.zoom;
+  if (z <= 0.001) return;
+  const sc = 1 + 0.9 * z;
+  x.translate(W / 2, H / 2); x.scale(sc, sc);
+  x.translate(-(W / 2 + (S.cx - W / 2) * z), -(H / 2 + (S.cy - H / 2) * z));
 }
 
 function tags(eq, t) {
@@ -321,7 +337,10 @@ function sala(t) {
   x.fillText('対戦ロビー · SALA LAN', W / 2, 36);
   subtitulo('(taisen robī = sala de combate)', W / 2, 52, 10, '#ffb7c5');
   x.font = '12px monospace'; x.fillStyle = '#ccd';
-  if (typeof location !== 'undefined' && location.host) x.fillText(`Conectado a ${location.host}`, W / 2, 70);
+  if (HUB.codigo) {
+    x.font = 'bold 16px monospace'; x.fillStyle = '#fff';
+    x.fillText(`CÓDIGO DE SALA: ${HUB.codigo}`, W / 2, 72);
+  } else if (typeof location !== 'undefined' && location.host) x.fillText(`Conectado a ${location.host}`, W / 2, 70);
   for (let k = 0; k < 4; k++) {
     const cx = 100 + k * 200, oc = R.jug[k] !== null && R.jug[k] !== undefined;
     x.strokeStyle = oc ? SKINS[S.sk[k]].c : '#555'; x.setLineDash(oc ? [] : [6, 6]); x.lineWidth = 2;
@@ -333,16 +352,36 @@ function sala(t) {
       x.save(); x.translate(cx + 22, 180); x.rotate(t / 300); SKINS[S.sk[k]].bola(10, SKINS[S.sk[k]].c, t); x.restore();
       x.fillStyle = SKINS[S.sk[k]].c; x.font = 'bold 14px monospace'; x.fillText(SKINS[S.sk[k]].n, cx, 250);
       x.fillStyle = '#fff'; x.font = '12px monospace'; x.fillText(`${R.slot === k ? 'TÚ ' : ''}${R.host === k ? '★ anfitrión' : ''}`, cx, 268);
+      if (R.via && R.via[k] && R.host !== k) { x.font = '10px monospace'; x.fillStyle = R.via[k] === 'directa' ? '#6f6' : '#fd4'; x.fillText(`conexión ${R.via[k]}`, cx, 120); }
     } else { x.fillStyle = '#666'; x.font = '13px monospace'; x.fillText('esperando...', cx, 185); }
   }
-  const tunel = typeof location !== 'undefined' && /trycloudflare\.com|github\.io/.test(location.hostname);
+  const tunel = !HUB.codigo && typeof location !== 'undefined' && /trycloudflare\.com/.test(location.hostname);
   x.font = 'bold 14px monospace'; x.fillStyle = '#ffe680';
-  x.fillText(soyHost() && tunel && !R.msg ? 'Consejo: el anfitrión juega con menos lag abriendo http://localhost:8081' : R.msg, W / 2, 305);
+  const aviso = R.msg || (soyHost() && HUB.codigo ? 'Comparte el código o el enlace: los demás eligen "Unirse con código"' : '')
+    || (soyHost() && tunel ? 'Consejo: el anfitrión juega con menos lag abriendo http://localhost:8081' : '');
+  x.fillText(aviso, W / 2, 305);
   x.font = '13px monospace'; x.fillStyle = '#ccc';
   x.fillText('C: cambiar tu skin · W/S, ↑/↓, mando o dedo para jugar · Esc: salir', W / 2, 335);
   const n = R.jug.filter(v => v !== null).length;
   x.fillStyle = '#fff';
   x.fillText(soyHost() ? (n >= 2 ? 'Espacio: ¡empezar la partida!' : 'Esperando al menos 2 jugadores...') : (R.slot >= 0 ? 'El anfitrión inicia la partida' : ''), W / 2, 360);
+}
+
+function dibRed(t) {
+  x.textAlign = 'center'; x.font = 'bold 28px sans-serif'; x.fillStyle = '#ffb7c5';
+  x.fillText('オンライン · JUGAR EN RED', W / 2, 44);
+  subtitulo('(onrain = en línea)', W / 2, 60, 10, '#ffb7c5');
+  opcionesRed().forEach((o, i) => {
+    const y = 110 + i * 46, sel = i === (S.redSel || 0);
+    if (sel) { x.fillStyle = `rgba(255,77,138,${0.25 + 0.1 * Math.sin(t / 150)})`; x.fillRect(W / 2 - 220, y - 22, 440, 40); }
+    x.font = sel ? 'bold 18px monospace' : '17px monospace'; x.fillStyle = sel ? '#fff' : '#bbc';
+    x.fillText((sel ? '▶ ' : '') + o.t, W / 2, y);
+    if (o.d) { x.font = '11px monospace'; x.fillStyle = '#ffb7c5'; x.fillText(o.d, W / 2, y + 14); }
+  });
+  x.font = '12px monospace'; x.fillStyle = '#99a';
+  x.fillText('La conexión es directa entre navegadores; si tu red la bloquea,', W / 2, H - 52);
+  x.fillText('se usa el servidor de respaldo automáticamente (si está configurado).', W / 2, H - 36);
+  x.font = 'bold 13px monospace'; x.fillStyle = '#ffe680'; x.fillText(R.msg, W / 2, H - 12);
 }
 
 function draw(t) {
@@ -353,17 +392,10 @@ function draw(t) {
   if (S.pant === 'menu') menu(t);
   else if (S.pant === 'ruleta') dibRuleta(t);
   else if (S.pant === 'sala') sala(t);
+  else if (S.pant === 'red') dibRed(t);
   else if (S.pant === 'opciones') dibOpciones(t);
   else {
-    x.save();
-    const z = S.zoom;
-    if (z > 0.001) {
-      const sc = 1 + 0.9 * z;
-      x.translate(W / 2, H / 2); x.scale(sc, sc);
-      x.translate(-(W / 2 + (S.cx - W / 2) * z), -(H / 2 + (S.cy - H / 2) * z));
-    }
-    mundo(t);
-    x.restore();
+    x.save(); camara(); mundo(t); x.restore();
     hud(t);
     cine(S.zoom);
     if (S.pant === 'intro') panel(cap().t, '#00e5ff', 'Espacio para empezar');
@@ -377,6 +409,9 @@ function draw(t) {
     if (S.pausa) dibPausa(t);
   }
   dibEfectos(true);
+  if (S.pant !== 'menu' && S.pant !== 'ruleta' && S.pant !== 'sala' && S.pant !== 'opciones' && capaJuegoEncima()) {
+    x.save(); camara(); dibJuego(t); x.restore();
+  }
   const fl = OPC.suave ? S.flash * 0.2 : S.flash;
   if (fl > 0.01) { x.fillStyle = `rgba(255,255,255,${fl})`; x.fillRect(-30, -30, W + 60, H + 60); }
   if (S.impacto > 0 && !OPC.suave) { x.globalCompositeOperation = 'difference'; x.fillStyle = '#fff'; x.fillRect(-30, -30, W + 60, H + 60); x.globalCompositeOperation = 'source-over'; }

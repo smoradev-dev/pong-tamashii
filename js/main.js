@@ -51,4 +51,7 @@ function loop() {
   requestAnimationFrame(loop);
 }
 servir(1);
+// Enlace compartido por el anfitrión (…/?sala=K7QX): entra directo a esa sala.
+const salaEnlace = qp('sala');
+if (salaEnlace && /^[A-Za-z0-9]{4}$/.test(salaEnlace)) unirseSala(salaEnlace.toUpperCase());
 loop();

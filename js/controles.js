@@ -4,7 +4,7 @@
 const MENU = [
   { t: 'HISTORIA', d: 'tú vs. 5 rivales', k: 'h' },
   { t: '2 JUGADORES', d: 'mismo teclado o pantalla', k: 'v' },
-  { t: 'LAN / INTERNET', d: 'hasta 4, 2 vs 2', k: 'l' },
+  { t: 'EN RED', d: 'sala con código · hasta 4, 2 vs 2', k: 'l' },
   { t: 'RULETA', d: 'monedas ficticias', k: 'r' },
   { t: 'OPCIONES', d: 'sonido, efectos, teclas', k: 'o' },
 ];
@@ -35,9 +35,10 @@ function tecla(k) {
   if (S.pant === 'menu') return teclaMenu(k, ok);
   if (S.pant === 'opciones') return teclaOpciones(k, ok);
   if (S.pant === 'ruleta') return teclaRuleta(k, ok);
+  if (S.pant === 'red') return teclaRed(k, ok);
   if (S.pant === 'sala') {
     if (k === 'escape') salirLan();
-    if (k === 'c' && R.slot >= 0) mandar({ t: 'sk', sk: (S.sk[R.slot] + 1) % SKINS.length });
+    if (k === 'c') cambiarSkinRed();
     if (ok && soyHost() && R.jug.filter(v => v !== null).length >= 2) iniciarLan();
     return;
   }
@@ -66,7 +67,7 @@ function teclaMenu(k, ok) {
   if (ok) k = MENU[S.menuSel].k;
   if (k === 'v') { S.modo = 'versus'; setActivo([true, true, false, false]); jugar(); }
   if (k === 'h') { S.modo = 'historia'; S.cap = 0; setActivo([true, true, false, false]); intro(); }
-  if (k === 'l') conectar();
+  if (k === 'l') abrirRed();
   if (k === 'r') abrirRuleta();
   if (k === 'o') abrirOpciones('menu');
   if (k === 'c') { S.sk[0] = (S.sk[0] + 1) % SKINS.length; sonido('menu'); }
@@ -184,7 +185,7 @@ function botonMando(g, nuevo, dir) {
     return;
   }
   if (P === 'jugando' || P === 'kaboom') { if (nuevo(9) || nuevo(1)) tecla('escape'); return; }
-  if (dir && ['menu', 'opciones', 'pausa'].includes(P)) tecla(dir);
+  if (dir && ['menu', 'opciones', 'pausa', 'red'].includes(P)) tecla(dir);
   if (nuevo(0) || nuevo(9)) tecla('enter');
   if (nuevo(1)) tecla('escape');
   if (nuevo(3)) tecla(P === 'menu' ? (g === 0 ? 'c' : 'm') : 'c');
@@ -227,13 +228,24 @@ function botonesPantalla() {
     { t: 'J1 +10', f: t('w') }, { t: 'J1 −10', f: t('s') }, { t: 'J2 +10', f: t('arrowup') }, { t: 'J2 −10', f: t('arrowdown') },
     { t: 'Girar', f: t(' ') }, { t: 'Salir', f: t('escape') },
   ];
-  if (P === 'sala') return [{ t: 'Cambiar skin', f: t('c') }, { t: 'Empezar', f: t('enter') }, { t: 'Salir', f: t('escape') }];
+  if (P === 'red') return [...opcionesRed().map(o => ({ t: o.t, f: o.f }))];
+  if (P === 'sala') return [
+    { t: 'Cambiar skin', f: t('c') },
+    ...(HUB.on && HUB.codigo ? [{ t: 'Copiar enlace', f: copiarEnlace }] : []),
+    { t: 'Empezar', f: t('enter') }, { t: 'Salir', f: t('escape') },
+  ];
   return [{ t: 'Continuar', f: t('enter') }, { t: 'Menú', f: t('escape') }];
+}
+function copiarEnlace() {
+  const url = enlaceSala();
+  const listo = () => { R.msg = '¡Enlace copiado! Pásalo a tus amigos'; sonido('menu'); };
+  if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(url).then(listo, () => { R.msg = url; });
+  else R.msg = url;
 }
 function actualizarBotones() {
   if (!caja || !caja.appendChild) return;
   const P = S.esperandoTecla ? 'espera' : S.pausa ? 'pausa' : S.pant;
-  const firma = P + '|' + online();
+  const firma = P + '|' + online() + '|' + HUB.on + '|' + HUB.codigo + '|' + (P === 'red' ? opcionesRed().length : 0);
   if (firma === firmaBotones) return;
   firmaBotones = firma;
   caja.textContent = '';
