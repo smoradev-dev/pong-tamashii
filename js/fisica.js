@@ -26,6 +26,7 @@ function activar(i, tipo) {
   if (tipo === 'turbo') ef.turbo = t + 3000 * dur;
   if (tipo === 'escudo') ef.escudo[eq] = true;
   vis('poder', i, tipo, b.x + BS / 2, b.y + BS / 2);
+  if (i === 0) evento('poderes');
   const j = jugadorDeEquipo(eq);
   if (j !== null && (S.modo !== 'historia' || i === 0)) darXP(j, 5, PX[i] + PW / 2, p[i] - 10);
 }
@@ -38,17 +39,19 @@ function punto(eq, d) {
   S.s[eq]++; S.cine = false;
   const gx = d > 0 ? W - 20 : 20, gy = Math.max(30, Math.min(H - 30, b.y + BS / 2));
   vis('gol', eq, gx, gy);
+  cerrarRally();
   ganar(eq, 5);
   const jx = jugadorDeEquipo(eq);
   if (jx !== null) darXP(jx, 10, gx < W / 2 ? 90 : W - 90, gy);
-  if (S.s[eq] >= META) {
+  if (eq === 0) evento('goles');
+  if (S.s[eq] >= metaPartida()) {
     // Punto decisivo: las paletas del equipo perdedor explotan.
     const L = 1 - eq;
     S.pant = 'kaboom'; S.kt = 0; S.ganador = eq; S.perdedor = L; S.destruido = L;
     vis('explota', L);
     return;
   }
-  if (S.s[eq] === META - 1) vis('kanji', '最終決戦!', '#ffff00');
+  if (S.s[eq] === metaPartida() - 1) vis('kanji', '最終決戦!', '#ffff00');
   esperarSaque(d);
 }
 
@@ -66,16 +69,20 @@ function final(i) {
       S.pant = 'capfin';
       const m = ganar(0, 40), xp = darXP(0, 80 + 40 * Math.min(S.cap, 4));
       setTexto(`${cap().fin}\n+${m} monedas · +${xp} XP`);
+      evento('capitulo'); evento('gana');
     } else {
       S.pant = 'derrota';
       const xp = darXP(0, 20);
       setTexto(`¡Jajaja! Vuelve cuando seas más fuerte.\n+${xp} XP por el esfuerzo. Mejora a tu personaje.`);
       sonido('perder');
     }
+  } else if (S.modo === 'clasif') {
+    finClasif(i === 0);
   } else if (online()) {
     S.pant = 'fin_vs'; setTexto(''); xpFinRed(i);
   } else {
     S.pant = 'fin_vs';
+    if (i === 0) evento('gana');
     const m = ganar(i, 50), xg = darXP(i, 60), xpp = darXP(1 - i, 25);
     setTexto(`J${i + 1}: +${m} monedas y +${xg} XP\nJ${2 - i}: +${xpp} XP`);
   }
@@ -90,7 +97,7 @@ function xpFinRed(eqGanador) {
 function reiniciar() {
   S.s = [0, 0]; S.acc = 0; parts = []; trail = []; efectos = []; S.items = []; S.spawn = 0;
   S.cine = false; S.destruido = -1; S.zoom = 0; S.pausa = false; S.espera = 0;
-  S.ki = [0, 0, 0, 0]; S.armado = [false, false, false, false]; S.fuegoHasta = 0;
+  S.ki = [0, 0, 0, 0]; S.armado = [false, false, false, false]; S.fuegoHasta = 0; S.rally = 0;
   ef.gigante = [0, 0, 0, 0]; ef.encoger = [0, 0, 0, 0]; ef.congelar = [0, 0, 0, 0]; ef.turbo = 0; ef.escudo = [false, false];
   p.forEach((_, i) => p[i] = H / 2 - PH / 2);
 }
@@ -99,7 +106,7 @@ function intro() { S.pant = 'intro'; setTexto(cap().intro); reiniciar(); servir(
 
 function ia() {
   const objetivo = b.vx > 0 ? b.y + BS / 2 - altura(1) / 2 : H / 2 - altura(1) / 2;
-  const v = cap().ia;
+  const v = S.modo === 'clasif' ? S.rival.ia : cap().ia;
   p[1] += Math.max(-v, Math.min(v, objetivo - p[1]));
   if (S.ki[1] >= 100 && b.vx > 0) intentarEspecial(1);   // los rivales también usan su Golpe de Ki
 }
@@ -119,8 +126,10 @@ function controlPropio() {
     down: keys[TECLAS[0].abajo] || keys[TECLAS[1].abajo] || virt[0].down || virt[1].down,
   };
 }
+// Modos de un solo jugador humano (contra la IA): ese jugador usa W/S o las flechas, lo que prefiera.
+const unJugador = () => S.modo === 'historia' || S.modo === 'clasif';
 function entrada(i) {
-  if (online()) return controlPropio();
+  if (online() || (unJugador() && i === 0)) return controlPropio();
   return { up: keys[TECLAS[i].arriba] || virt[i].up, down: keys[TECLAS[i].abajo] || virt[i].down };
 }
 
@@ -128,7 +137,7 @@ function paso() {
   const t = now();
   for (let i = 0; i < 4; i++) {
     if (!activo[i] || t < ef.congelar[i]) continue;
-    if (S.modo === 'historia' && i === 1) { ia(); continue; }
+    if (unJugador() && i === 1) { ia(); continue; }
     if (online() && i !== R.slot) { if (entradas[i].y !== undefined) p[i] = entradas[i].y; continue; }
     const e = entrada(i), v = velPaleta(i);
     if (e.up) p[i] -= v;
@@ -183,6 +192,7 @@ function rebote(i, bx) {
   b.vy = Math.max(-9, Math.min(9, b.vy + (b.y + BS / 2 - p[i] - altura(i) / 2) / 12));
   S.ult = i;
   vis('rebote', i, b.y + BS / 2);
+  contarRally();
   if (!golpeEspecial(i)) cargarKi(i);
   const j = jugadorDeEquipo(i % 2);
   if (j !== null && (S.modo !== 'historia' || i === 0)) darXP(j, 2);

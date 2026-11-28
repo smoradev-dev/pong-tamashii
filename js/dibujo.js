@@ -215,6 +215,10 @@ function hud(t) {
   [0, 1].forEach(i => {
     const px = W / 4 + i * W / 2;
     if (online()) x.fillText(i === 0 ? 'EQUIPO IZQ' : 'EQUIPO DER', px, 74);
+    else if (S.modo === 'clasif') {
+      const tr = i === 0 ? PROG.tr : S.rival.tr, r = rangoDe(tr);
+      x.fillStyle = r.c; x.fillText(`${i === 0 ? 'Tú' : S.rival.nombre} · ${r.l} · ${tr} TR`, px, 74); x.fillStyle = '#ddd';
+    }
     else if (S.modo === 'historia' && i === 1) x.fillText(`Rival nivel ${statsDe(1).nivel}`, px, 74);
     else x.fillText(`Nv ${statsDe(i).nivel} · ${monedas[i]} monedas`, px, 74);
   });
@@ -231,6 +235,13 @@ function hud(t) {
     subtitulo('¡prepárate!', W / 2, H / 2 + 136, 12);
   }
   if (S.modo === 'historia') { x.font = '13px monospace'; x.fillStyle = '#ccd'; x.fillText(cap().t, W / 2, 20); }
+  if (S.modo === 'clasif') { x.font = '12px monospace'; x.fillStyle = '#ccd'; x.fillText(`CLASIFICATORIA · a ${META_CLASIF} puntos`, W / 2, 18); }
+  // Rally en curso (golpes seguidos del punto).
+  if (S.pant === 'jugando' && S.rally >= 3) {
+    x.textAlign = 'center'; x.font = `bold ${14 + Math.min(10, S.rally / 3)}px monospace`;
+    x.fillStyle = S.rally >= 20 ? '#ff4dd2' : S.rally >= 10 ? '#ff9ee0' : '#fff';
+    x.fillText(`RALLY ${S.rally}`, W / 2, H - 14);
+  }
   if (online() && !soyHost() && R.rtt) {
     x.font = '12px monospace'; x.textAlign = 'right';
     x.fillStyle = R.rtt < 80 ? '#6f6' : R.rtt < 160 ? '#fd4' : '#f55';

@@ -3,6 +3,7 @@
 
 const MENU = [
   { t: 'HISTORIA', d: 'Tú contra 5 rivales con IA', k: 'h' },
+  { t: 'CLASIFICATORIA', d: 'Partidas rápidas a 3 puntos: sube tu rating y tu rango (D → X)', k: 'c' },
   { t: '2 JUGADORES', d: 'Mismo teclado, pantalla táctil o dos mandos', k: 'v' },
   { t: 'EN RED', d: 'Sala con código · hasta 4 jugadores, 2 contra 2', k: 'l' },
   { t: 'PERSONAJE', d: 'Sube de nivel y mejora tus estadísticas', k: 'e' },
@@ -43,6 +44,10 @@ function tecla(k) {
   if (S.pant === 'red') return teclaRed(k, ok);
   if (S.pant === 'personaje') return teclaPersonaje(k, ok);
   if (S.pant === 'skins') return teclaSkins(k, ok);
+  // Clasificatoria: buscar rival → VS → partida → resultado (Enter = otra partida al instante).
+  if (S.pant === 'buscando') { if (k === 'escape') S.pant = 'menu'; return; }
+  if (S.pant === 'vs') { if (k === 'escape') S.pant = 'menu'; else if (ok) jugar(); return; }
+  if (S.pant === 'fin_clasif') { if (k === 'escape') S.pant = 'menu'; else if (ok || k === 'r') buscarRival(); return; }
   if (S.pant === 'sala') {
     if (k === 'escape') salirLan();
     if (k === 'c') cambiarSkinRed();
@@ -51,10 +56,12 @@ function tecla(k) {
   }
   // Golpe de Ki durante la partida.
   if (S.pant === 'jugando') {
-    if (online()) { if (k === TECLAS[0].especial || k === TECLAS[1].especial) pedirEspecial(R.slot); }
+    const esp = k === TECLAS[0].especial || k === TECLAS[1].especial;
+    if (online()) { if (esp) pedirEspecial(R.slot); }
+    else if (unJugador()) { if (esp) pedirEspecial(0); }
     else {
       if (k === TECLAS[0].especial) pedirEspecial(0);
-      if (k === TECLAS[1].especial && S.modo !== 'historia') pedirEspecial(1);
+      if (k === TECLAS[1].especial) pedirEspecial(1);
     }
   }
   if (k === 'escape' || k === 'p') {
@@ -72,7 +79,7 @@ function tecla(k) {
       else { S.pant = 'fin_historia'; setTexto(FIN_TXT); }
     }
     else if (S.pant === 'derrota') intro();
-    else if (S.pant === 'fin_vs') { if (!online()) S.pant = 'menu'; else if (soyHost()) S.pant = 'sala'; }
+    else if (S.pant === 'fin_vs') { if (!online()) jugar(); else if (soyHost()) S.pant = 'sala'; }   // revancha inmediata
     else if (S.pant === 'fin_historia') S.pant = 'menu';
   }
 }
@@ -82,6 +89,7 @@ function teclaMenu(k, ok) {
   if (ok) k = MENU[S.menuSel].k;
   if (k === 'v') { S.modo = 'versus'; setActivo([true, true, false, false]); jugar(); }
   if (k === 'h') { S.modo = 'historia'; S.cap = 0; setActivo([true, true, false, false]); intro(); }
+  if (k === 'c') buscarRival();
   if (k === 'l') abrirRed();
   if (k === 'e') abrirPersonaje();
   if (k === 'k') abrirSkins();
@@ -215,19 +223,19 @@ function leerMandos() {
 function botonMando(g, nuevo, dir) {
   const P = S.pausa ? 'pausa' : S.pant;
   if (P === 'ruleta') {
-    const c = TECLAS_RULETA[Math.min(g, 1)];
-    if (dir === 'arrowup') tecla(c.mas); if (dir === 'arrowdown') tecla(c.menos);
-    if (nuevo(2)) tecla(c.rojo); if (nuevo(3)) tecla(c.negro); if (nuevo(5)) tecla(c.oro);
+    if (dir === 'arrowup') tecla('w'); if (dir === 'arrowdown') tecla('s');
+    if (nuevo(2)) tecla('q'); if (nuevo(3)) tecla('e'); if (nuevo(5)) tecla('r');
     if (nuevo(0)) tecla(' '); if (nuevo(1)) tecla('escape');
     return;
   }
   if (P === 'jugando' || P === 'kaboom') {
-    if (nuevo(2)) pedirEspecial(online() ? R.slot : Math.min(g, 1));
+    if (nuevo(2)) pedirEspecial(online() ? R.slot : unJugador() ? 0 : Math.min(g, 1));
     if (nuevo(9) || nuevo(1)) tecla('escape');
     return;
   }
   if (P === 'skins' && dir) { S.skFila = Math.min(g, 1); }
   if (dir && ['menu', 'opciones', 'pausa', 'red', 'personaje', 'skins'].includes(P)) tecla(dir);
+  if (P === 'fin_clasif' || P === 'vs' || P === 'buscando') { if (nuevo(0) || nuevo(9)) tecla('enter'); if (nuevo(1)) tecla('escape'); return; }
   if (nuevo(0) || nuevo(9)) tecla('enter');
   if (nuevo(1)) tecla('escape');
   if (nuevo(3) && P === 'sala') tecla('c');
@@ -237,9 +245,10 @@ function botonMando(g, nuevo, dir) {
 function actualizarControles() {
   const pads = leerMandos();
   for (let j = 0; j < 2; j++) {
-    const pi = online() ? R.slot : j;
+    const pi = online() ? R.slot : unJugador() ? 0 : j;
     let up = !!(pads[j] && pads[j].up), down = !!(pads[j] && pads[j].down);
-    const ty = objetivoToque(online() ? (j === 0 ? null : -1) : j);
+    // En red o contra la IA, tocar en cualquier lado mueve tu paleta.
+    const ty = objetivoToque(online() || unJugador() ? (j === 0 ? null : -1) : j);
     if (ty !== null && pi >= 0) {
       const c = p[pi] + altura(pi) / 2;
       if (ty < c - 6) up = true; else if (ty > c + 6) down = true;

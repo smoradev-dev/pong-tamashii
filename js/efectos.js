@@ -15,6 +15,7 @@ const TRAD = {
   '決まる!?': '¿entra?', '魂': 'alma', '運': 'suerte',
   '巨': 'gigante', '小': 'encoger', '氷': 'congelar', '速': 'turbo',
   '一時停止': 'pausa', '設定': 'opciones', '対戦ロビー': 'sala de combate', 'ルーレット': 'ruleta',
+  '昇格!': '¡ascenso de rango!', '降格...': 'bajaste de rango...', '達成!': '¡reto cumplido!', '新記録!': '¡nuevo récord!',
   'レベルアップ!': '¡subiste de nivel!', '必殺!': '¡golpe especial!', '気合!': '¡ki cargado!',
 };
 const kanji = (t, c) => { efectos = efectos.filter(e => e.tipo !== 'kanji'); fx({ tipo: 'kanji', t, c, dur: 60 }); };

@@ -34,6 +34,7 @@ function statsDe(i) {
     if (i === R.slot) return resumenPerfil(perfiles[0]);
     return (R.perfilRed && R.perfilRed[i]) || BASE;
   }
+  if (S.modo === 'clasif') return i === 0 ? resumenPerfil(perfiles[0]) : (S.rival ? S.rival.stats : BASE);
   if (S.modo === 'historia') {
     if (i === 0) return resumenPerfil(perfiles[0]);
     const c = Math.min(S.cap, CAPS.length - 1);
@@ -69,7 +70,7 @@ function subirNivel(j, nivel) {
 // Jugador de este dispositivo al que le corresponde la XP de un equipo (null si es la IA o no aplica).
 function jugadorDeEquipo(eq) {
   if (online()) return null;
-  if (S.modo === 'historia') return eq === 0 ? 0 : null;
+  if (S.modo === 'historia' || S.modo === 'clasif') return eq === 0 ? 0 : null;
   return eq;
 }
 
@@ -92,6 +93,7 @@ function pedirEspecial(i) {
 function golpeEspecial(i) {
   if (!S.armado[i]) return false;
   S.armado[i] = false; S.ki[i] = 0;
+  if (i === 0) evento('ki');
   const sg = Math.sign(b.vx) || 1;
   b.vx = sg * Math.min(20, Math.abs(b.vx) * 1.6 + 2);
   vis('especial', i, b.y + BS / 2);

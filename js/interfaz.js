@@ -52,18 +52,21 @@ function pantallaMenu(t) {
   x.lineWidth = 1;
   subtitulo('(alma)', W / 2 + 2.5 * 62, 90, 11, '#ffb7c5');
   x.font = 'bold 12px monospace'; x.fillStyle = '#ffb7c5'; x.fillText('～ TAMASHII EDITION ～', W / 2, 98);
-  lista(MENU.length, 130, 28, W / 2 - 170, 340, 26, S.menuSel,
+  panelClasifMenu();
+  panelRetosMenu();
+  lista(MENU.length, 128, 25, W / 2 - 170, 340, 23, S.menuSel,
     i => { S.menuSel = i; tecla(MENU[i].k); },
     i => { if (S.menuSel !== i) { S.menuSel = i; sonido('menu'); } },
     (i, y, sel) => {
       x.textAlign = 'center'; x.font = sel ? 'bold 18px monospace' : '17px monospace'; x.fillStyle = sel ? '#fff' : '#bbc';
       x.fillText((sel ? '▶ ' : '') + MENU[i].t, W / 2, y);
     });
-  x.font = '12px monospace'; x.fillStyle = '#ffb7c5'; x.fillText(MENU[S.menuSel].d, W / 2, 330);
+  x.textAlign = 'center'; x.font = '12px monospace'; x.fillStyle = '#ffb7c5'; x.fillText(MENU[S.menuSel].d, W / 2, 336);
   x.font = '11px monospace'; x.fillStyle = '#99a';
-  x.fillText('Elige con el ratón, tocando la pantalla, ↑/↓ + Enter o con el mando', W / 2, 352);
+  x.fillText('Elige con el ratón, tocando la pantalla, ↑/↓ + Enter o con el mando', W / 2, 356);
   x.fillStyle = '#ccd';
   x.fillText(perfiles.map((pf, i) => `J${i + 1}: nivel ${pf.nivel} · ${monedas[i]} monedas`).join('      '), W / 2, 380);
+  x.textAlign = 'right'; x.font = '10px monospace'; x.fillStyle = '#667'; x.fillText(`v${VERSION}`, W - 8, H - 6);
 }
 
 /* ---------- Skins ---------- */
@@ -246,6 +249,8 @@ function draw(t) {
   else if (P === 'opciones') pantallaOpciones(t);
   else if (P === 'personaje') dibPersonaje(t);
   else if (P === 'skins') pantallaSkins(t);
+  else if (P === 'buscando') pantallaBuscando(t);
+  else if (P === 'vs') pantallaVs(t);
   else {
     x.save(); camara(); mundo(t); x.restore();
     hud(t);
@@ -255,8 +260,9 @@ function draw(t) {
     if (P === 'derrota') panel('DERROTA', '#ff5555', 'Toca o pulsa Espacio para reintentar el capítulo');
     if (P === 'fin_vs') {
       if (online()) panel(`¡Gana el equipo ${S.ganador === 0 ? 'IZQUIERDO' : 'DERECHO'}!`, SKINS[S.sk[S.ganador]].c, soyHost() ? 'Toca o pulsa Espacio para volver a la sala' : 'Esperando al anfitrión...', soyHost());
-      else panel(`¡Gana el Jugador ${S.ganador + 1}!`, SKINS[S.sk[S.ganador]].c, 'Toca o pulsa Espacio para volver al menú');
+      else panel(`¡Gana el Jugador ${S.ganador + 1}!`, SKINS[S.sk[S.ganador]].c, 'Toca o pulsa Enter para la revancha');
     }
+    if (P === 'fin_clasif') pantallaFinClasif(t);
     if (P === 'fin_historia') panel('¡HISTORIA COMPLETADA!', '#ffd400', 'Toca o pulsa Espacio para volver al menú');
     if (S.pausa) pantallaPausa(t);
   }

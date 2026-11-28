@@ -9,9 +9,17 @@ Pong con estética anime para 1 a 4 jugadores, hecho con HTML5 Canvas y JavaScri
 | Modo | Jugadores | Dónde funciona |
 |---|---|---|
 | Historia | 1 contra 5 rivales con IA | GitHub Pages o local |
+| Clasificatoria | 1 contra rivales de tu nivel, a 3 puntos, con rating y rangos | GitHub Pages o local |
 | 2 jugadores | 2 en el mismo teclado, pantalla táctil o con mandos | GitHub Pages o local |
 | En red | hasta 4 (2 contra 2), cada uno en su dispositivo | GitHub Pages (sala con código) o `servidor.js` |
-| Ruleta | 2, con monedas ficticias | GitHub Pages o local |
+| Ruleta | 1 (jugador principal), con monedas ficticias | GitHub Pages o local |
+
+## Progreso (para volver a jugar)
+
+- **Clasificatoria:** partidas cortas (a 3 puntos) contra rivales de tu rating. Ganar o perder cambia tu **TR** según la dificultad del rival, y subes o bajas de rango: D, D+, C-, C, C+, B-, B, B+, A-, A, A+, S-, S, S+, SS y X. Al terminar, Enter busca otra partida al instante.
+- **Retos diarios:** 3 retos nuevos cada día (ganar partidas, anotar goles, usar Golpes de Ki, lograr un rally…). Cada uno da 60 monedas y 50 XP; completar los 3 da 100 monedas más.
+- **Rally:** cada golpe seguido suma; desde 10 golpes cada golpe da XP extra. El rally más largo queda como récord personal.
+- **Revancha:** al terminar una partida de 2 jugadores, Enter empieza otra al instante.
 
 ## Controles
 
@@ -81,6 +89,7 @@ js/sonido.js      sonido sintetizado con Web Audio
 js/skins.js       texturas de paletas y pelotas
 js/contenido.js   poderes y capítulos de la historia
 js/rpg.js         perfiles, niveles, estadísticas, Golpe de Ki y pantalla Personaje
+js/progreso.js    clasificatoria con rangos, retos diarios, rally y récords
 js/efectos.js     partículas, efectos de gol, traducciones
 js/fisica.js      reglas, pelota, paletas, IA
 js/red.js         juego en red: salas con código, conexión directa, respaldo, predicción, ping

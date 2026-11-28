@@ -1,4 +1,6 @@
 // Núcleo: lienzo, constantes, utilidades, opciones guardadas y estado global del juego.
+// Subir VERSION (y el ?v= de index.html) en cada publicación: así el navegador no usa archivos viejos.
+const VERSION = '1.6';
 const cv = document.getElementById('c'), x = cv.getContext('2d');
 const W = 800, H = 400, PW = 14, PH = 80, BS = 14, M = 30, M2 = 170, SPEED = 7, META = 5;
 // Posición x de cada paleta: 0 y 2 = equipo izquierdo (atrás, adelante); 1 y 3 = equipo derecho.
@@ -34,8 +36,10 @@ const S = {
   // Menús: cursor del menú principal, de opciones y de pausa.
   menuSel: 0, opSel: 0, redSel: 0, skFila: 0, pjSel: 0, pjJug: 0, pjMsg: '', tactil: false,
   // RPG: barra de Ki (0..100) y golpe especial armado de cada paleta.
-  ki: [0, 0, 0, 0], armado: [false, false, false, false], fuegoHasta: 0, pausa: false, pausaSel: 0, pausaT0: 0, volverDe: 'menu', pantPrevia: 'jugando', esperandoTecla: null,
-  rul: { ang: 0, vel: 0, girando: false, apuesta: [10, 10], eleccion: [null, null], res: null, msg: ['', ''], jug: [false, false], segPrev: -1 },
+  ki: [0, 0, 0, 0], armado: [false, false, false, false], fuegoHasta: 0,
+  // Progreso: golpes seguidos del punto actual y datos de la clasificatoria.
+  rally: 0, rival: null, clasif: null, buscT: 0, pausa: false, pausaSel: 0, pausaT0: 0, volverDe: 'menu', pantPrevia: 'jugando', esperandoTecla: null,
+  rul: { ang: 0, vel: 0, girando: false, apuesta: 10, eleccion: null, res: null, msg: '', enJuego: 0, segPrev: -1 },
 };
 const keys = {}, p = [0, 0, 0, 0].map(() => H / 2 - PH / 2), activo = [true, true, false, false];
 const ef = { gigante: [0, 0, 0, 0], encoger: [0, 0, 0, 0], congelar: [0, 0, 0, 0], turbo: 0, escudo: [false, false] };
