@@ -1,0 +1,20 @@
+html, body { margin: 0; height: 100%; }
+body {
+  background: #07070f; color: #aab; font-family: monospace;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  overscroll-behavior: none;
+}
+/* El lienzo se escala a la pantalla manteniendo la proporción 2:1. */
+canvas {
+  width: min(800px, 100vw, 200vh - 220px); height: auto; aspect-ratio: 2 / 1;
+  border: 2px solid #533; border-radius: 8px; box-shadow: 0 0 40px #ff4d8a55;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+#botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 800px; padding: 0 6px; }
+#botones button {
+  font: bold 13px monospace; color: #fff; background: #2a1830; border: 1px solid #ff4d8a88;
+  border-radius: 6px; padding: 8px 12px; cursor: pointer; touch-action: manipulation; user-select: none;
+}
+#botones button:active { background: #ff4d8a; }
+.ayuda { margin: 0 8px; font-size: 12px; text-align: center; }
+@media (max-height: 500px) { .ayuda { display: none; } }
