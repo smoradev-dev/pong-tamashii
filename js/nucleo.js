@@ -1,6 +1,6 @@
 // Núcleo: lienzo, constantes, utilidades, opciones guardadas y estado global del juego.
 // Subir VERSION (y el ?v= de index.html) en cada publicación: así el navegador no usa archivos viejos.
-const VERSION = '1.6';
+const VERSION = '1.7';
 const cv = document.getElementById('c'), x = cv.getContext('2d');
 const W = 800, H = 400, PW = 14, PH = 80, BS = 14, M = 30, M2 = 170, SPEED = 7, META = 5;
 // Posición x de cada paleta: 0 y 2 = equipo izquierdo (atrás, adelante); 1 y 3 = equipo derecho.
@@ -13,11 +13,13 @@ const leerLS = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k))
 const guardarLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
 /* ---------- Opciones (se guardan en el navegador) ---------- */
-const TECLAS_DEF = [{ arriba: 'w', abajo: 's', especial: 'd' }, { arriba: 'arrowup', abajo: 'arrowdown', especial: 'arrowleft' }];
+const TECLAS_DEF = [{ arriba: 'w', abajo: 's', especial: ' ' }, { arriba: 'arrowup', abajo: 'arrowdown', especial: 'arrowleft' }];
 const OPC = Object.assign({ vol: 6, suave: false, rpgVs: true, teclas: null }, leerLS('pong_opciones', {}));
 const tecValida = t => Array.isArray(t) && t.length === 2 && t.every(e => e && typeof e.arriba === 'string' && typeof e.abajo === 'string');
 if (!tecValida(OPC.teclas)) OPC.teclas = TECLAS_DEF.map(t => ({ ...t }));
 OPC.teclas.forEach((t, i) => { if (typeof t.especial !== 'string') t.especial = TECLAS_DEF[i].especial; });   // opciones guardadas antes del Golpe de Ki
+// v1.7: el Golpe de Ki de J1 pasa de D a Espacio (solo si no lo habías cambiado tú).
+if (!OPC.migr) { if (OPC.teclas[0].especial === 'd') OPC.teclas[0].especial = ' '; OPC.migr = 1; }
 if (!(OPC.vol >= 0 && OPC.vol <= 10)) OPC.vol = 6;
 const TECLAS = OPC.teclas;
 const guardarOpciones = () => guardarLS('pong_opciones', OPC);

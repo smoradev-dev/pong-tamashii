@@ -28,20 +28,14 @@ const limpiarStats = s => {
 const resumenPerfil = pf => limpiarStats(pf);
 
 // Estadísticas que usa cada paleta (0..3) en la partida actual.
+// Las mejoras del personaje SOLO cuentan en el modo historia. En los demás modos (clasificatoria, blitz,
+// 2 jugadores, en red) todos juegan parejo: sin estadísticas y con el Golpe de Ki disponible.
+const PAREJO = { ...BASE, nivel: NIVEL_ESPECIAL };
 function statsDe(i) {
-  if (online()) {
-    if (!soyHost()) return (R.rpg && R.rpg[i]) || BASE;
-    if (i === R.slot) return resumenPerfil(perfiles[0]);
-    return (R.perfilRed && R.perfilRed[i]) || BASE;
-  }
-  if (S.modo === 'clasif') return i === 0 ? resumenPerfil(perfiles[0]) : (S.rival ? S.rival.stats : BASE);
-  if (S.modo === 'historia') {
-    if (i === 0) return resumenPerfil(perfiles[0]);
-    const c = Math.min(S.cap, CAPS.length - 1);
-    return { nivel: NIVEL_RIVAL[c], fue: c, agi: 0, tam: Math.floor(c / 2), esp: c, sue: 0 };
-  }
-  if (!OPC.rpgVs) return { ...BASE, nivel: NIVEL_ESPECIAL };   // versus parejo: todos con golpe especial
-  return resumenPerfil(perfiles[i] || perfiles[0]);
+  if (S.modo !== 'historia') return PAREJO;
+  if (i === 0) return resumenPerfil(perfiles[0]);
+  const c = Math.min(S.cap, CAPS.length - 1);
+  return { nivel: NIVEL_RIVAL[c], fue: c, agi: 0, tam: Math.floor(c / 2), esp: c, sue: 0 };
 }
 const especialDesbloqueado = i => statsDe(i).nivel >= NIVEL_ESPECIAL;
 
@@ -50,7 +44,7 @@ const especialDesbloqueado = i => statsDe(i).nivel >= NIVEL_ESPECIAL;
 function darXP(j, n, px, py) {
   const pf = perfiles[j];
   if (!pf || pf.nivel >= NIVEL_MAX) return 0;
-  n = Math.round(n * (1 + 0.1 * pf.sue));
+  n = Math.round(n * (1 + 0.1 * (S.modo === 'historia' ? pf.sue : 0)));   // Suerte: solo en la historia
   pf.xp += n;
   if (px !== undefined) fx({ tipo: 'flota', t: `+${n} XP`, x: px, y: py, c: '#9df', dur: 50 });
   while (pf.nivel < NIVEL_MAX && pf.xp >= xpNecesaria(pf.nivel)) {
@@ -70,7 +64,7 @@ function subirNivel(j, nivel) {
 // Jugador de este dispositivo al que le corresponde la XP de un equipo (null si es la IA o no aplica).
 function jugadorDeEquipo(eq) {
   if (online()) return null;
-  if (S.modo === 'historia' || S.modo === 'clasif') return eq === 0 ? 0 : null;
+  if (unJugador()) return eq === 0 ? 0 : null;
   return eq;
 }
 
@@ -80,7 +74,14 @@ function cargarKi(i) {
   S.ki[i] = Math.min(100, S.ki[i] + 20 * (1 + 0.15 * statsDe(i).esp));
 }
 function intentarEspecial(i) {
-  if (S.pant !== 'jugando' || !activo[i] || !especialDesbloqueado(i) || S.ki[i] < 100 || S.armado[i]) return;
+  if (S.pant !== 'jugando' || !activo[i]) return;
+  // Congelado: el poder sirve para romper el hielo.
+  if (now() < ef.congelar[i]) {
+    if (S.ki[i] >= 50) { S.ki[i] -= 50; ef.congelar[i] = 0; vis('deshielo', i, true); }
+    else { ef.congelar[i] -= 350; vis('deshielo', i, now() >= ef.congelar[i]); }
+    return;
+  }
+  if (!especialDesbloqueado(i) || S.ki[i] < 100 || S.armado[i]) return;
   S.armado[i] = true;
   vis('cargaKi', i);
 }
@@ -113,7 +114,7 @@ function filasPersonaje() {
 function abrirPersonaje() { S.pant = 'personaje'; S.pjSel = 0; S.pjJug = S.pjJug || 0; S.pjMsg = ''; }
 function teclaPersonaje(k, ok) {
   const L = filasPersonaje(), pf = perfiles[S.pjJug], f = L[S.pjSel];
-  if (k === 'escape') { S.pant = 'menu'; return; }
+  if (k === 'escape') { alMenu(); return; }
   if (k === 'arrowup' || k === 'arrowdown') { S.pjSel = mover(S.pjSel, L.length, k); S.pjMsg = ''; sonido('menu'); return; }
   if (k === 'arrowleft' || k === 'arrowright') { S.pjJug = 1 - S.pjJug; S.pjMsg = ''; sonido('menu'); return; }
   if (!ok) return;
@@ -132,7 +133,7 @@ function teclaPersonaje(k, ok) {
     STATS.forEach(st => { pf.puntos += pf[st.id]; pf[st.id] = 0; });
     S.pjMsg = 'Puntos recuperados'; sonido('menu');
   }
-  if (f.tipo === 'volver') { S.pant = 'menu'; return; }
+  if (f.tipo === 'volver') { alMenu(); return; }
   guardarPerfiles();
 }
 
@@ -140,7 +141,7 @@ function dibPersonaje(t) {
   const j = S.pjJug, pf = perfiles[j], sk = SKINS[S.sk[j]], L = filasPersonaje();
   x.textAlign = 'center'; x.font = 'bold 26px sans-serif'; x.fillStyle = '#7dffb0';
   x.fillText('修行 · MEJORAR PERSONAJE', W / 2, 32);
-  subtitulo('(shugyō = entrenamiento)', W / 2, 47, 10, '#7dffb0');
+  subtitulo('(shugyō = entrenamiento) · las mejoras solo cuentan en el MODO HISTORIA', W / 2, 47, 10, '#7dffb0');
 
   // Ficha del jugador a la izquierda.
   x.font = 'bold 18px monospace'; x.fillStyle = sk.c; x.fillText(`◀ J${j + 1} ▶`, 120, 82);

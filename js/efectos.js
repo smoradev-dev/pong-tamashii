@@ -15,7 +15,7 @@ const TRAD = {
   '決まる!?': '¿entra?', '魂': 'alma', '運': 'suerte',
   '巨': 'gigante', '小': 'encoger', '氷': 'congelar', '速': 'turbo',
   '一時停止': 'pausa', '設定': 'opciones', '対戦ロビー': 'sala de combate', 'ルーレット': 'ruleta',
-  '昇格!': '¡ascenso de rango!', '降格...': 'bajaste de rango...', '達成!': '¡reto cumplido!', '新記録!': '¡nuevo récord!',
+  '解凍!': '¡descongelado!', '昇格!': '¡ascenso de rango!', '降格...': 'bajaste de rango...', '達成!': '¡reto cumplido!', '新記録!': '¡nuevo récord!',
   'レベルアップ!': '¡subiste de nivel!', '必殺!': '¡golpe especial!', '気合!': '¡ki cargado!',
 };
 const kanji = (t, c) => { efectos = efectos.filter(e => e.tipo !== 'kanji'); fx({ tipo: 'kanji', t, c, dur: 60 }); };
@@ -61,6 +61,13 @@ const VIS = {
     boom(px + rnd(-30, 30), py + rnd(-50, 50), null, 25, { v: 6, g: 0.05, s: 6 });
     fx({ tipo: 'anillo', x: px, y: py, c: pick(['#fff', '#ff0', '#f80']), dur: 30, r: 140 });
     shake = Math.max(shake, 10); sonido('chispazo');
+  },
+  // Romper el hielo: cada golpe suelta trozos; al liberarse, explosión de hielo.
+  deshielo: (i, libre) => {
+    const px = PX[i] + PW / 2, py = p[i] + altura(i) / 2;
+    boom(px, py, '#bff4ff', libre ? 40 : 8, { v: libre ? 6 : 3, g: 0.15, s: 4 });
+    if (libre) { kanji('解凍!', '#8ef'); fx({ tipo: 'anillo', x: px, y: py, c: '#8ef', dur: 30, r: 80 }); sonido('escudo'); }
+    else { S.sq[i] = 0.5; sonido('pared'); }
   },
   // Golpe de Ki: aviso al armarlo y explosión de energía al golpear la pelota.
   cargaKi: i => {

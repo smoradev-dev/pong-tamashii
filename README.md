@@ -4,19 +4,23 @@ Pong con estética anime para 1 a 4 jugadores, hecho con HTML5 Canvas y JavaScri
 
 **Jugar en línea:** https://smoradev-dev.github.io/pong-tamashii/
 
-## Modos
+## Menú
 
-| Modo | Jugadores | Dónde funciona |
-|---|---|---|
-| Historia | 1 contra 5 rivales con IA | GitHub Pages o local |
-| Clasificatoria | 1 contra rivales de tu nivel, a 3 puntos, con rating y rangos | GitHub Pages o local |
-| 2 jugadores | 2 en el mismo teclado, pantalla táctil o con mandos | GitHub Pages o local |
-| En red | hasta 4 (2 contra 2), cada uno en su dispositivo | GitHub Pages (sala con código) o `servidor.js` |
-| Ruleta | 1 (jugador principal), con monedas ficticias | GitHub Pages o local |
+El menú principal tiene tres secciones:
+
+| Sección | Contenido |
+|---|---|
+| **Historia** (un jugador) | Modo historia (5 rivales con IA) · Clasificatoria · Blitz · Mejorar personaje · Ruleta |
+| **Multijugador** | 2 jugadores (mismo teclado, táctil o mandos) · En red (hasta 4, 2 contra 2) |
+| **Opciones** | Ajustes (volumen, efectos suaves, teclas) · Skins |
+
+Todo funciona desde GitHub Pages; el modo en red usa salas con código (ver abajo) o `servidor.js`.
 
 ## Progreso (para volver a jugar)
 
 - **Clasificatoria:** partidas cortas (a 3 puntos) contra rivales de tu rating. Ganar o perder cambia tu **TR** según la dificultad del rival, y subes o bajas de rango: D, D+, C-, C, C+, B-, B, B+, A-, A, A+, S-, S, S+, SS y X. Al terminar, Enter busca otra partida al instante.
+- **Blitz:** 2 minutos para hacer la mayor puntuación. Cada golpe tuyo da puntos y sube el combo (x1,5 cada 5 golpes); cada gol vale más. Cada 3 goles sube el nivel: la pelota y el rival van más rápido. Recibir un gol corta el combo. `R` reinicia al instante.
+- **Pelota que se acelera:** en Clasificatoria y Blitz cada golpe acelera más la pelota (7 %) y, aunque nadie la toque, acelera un 4 % cada 2 segundos. El indicador `VEL` muestra la velocidad.
 - **Retos diarios:** 3 retos nuevos cada día (ganar partidas, anotar goles, usar Golpes de Ki, lograr un rally…). Cada uno da 60 monedas y 50 XP; completar los 3 da 100 monedas más.
 - **Rally:** cada golpe seguido suma; desde 10 golpes cada golpe da XP extra. El rally más largo queda como récord personal.
 - **Revancha:** al terminar una partida de 2 jugadores, Enter empieza otra al instante.
@@ -24,7 +28,7 @@ Pong con estética anime para 1 a 4 jugadores, hecho con HTML5 Canvas y JavaScri
 ## Controles
 
 - **Menús:** clic con el ratón, tocando la pantalla, `↑`/`↓` + `Enter`, o con el mando.
-- **Teclado:** J1 `W`/`S`, J2 `↑`/`↓`; Golpe de Ki: J1 `D`, J2 `←` (todo se puede cambiar en Opciones). `Esc` o `P` pausa.
+- **Teclado:** J1 `W`/`S`, J2 `↑`/`↓`; Golpe de Ki (y romper el hielo): J1 `Espacio`, J2 `←` (todo se puede cambiar en Opciones). `Esc` o `P` pausa.
 - **Pantalla táctil o ratón:** arrastra el dedo en tu mitad del campo; botón 気 para el Golpe de Ki y botón de pausa arriba a la derecha.
 - **Mando:** palanca o cruceta para moverte, `X` Golpe de Ki, `A` aceptar, `B` volver, `Start` pausa.
 
@@ -43,10 +47,10 @@ Cada jugador (J1 y J2 de cada dispositivo) tiene **nivel**, **experiencia** y **
 | 気 Espíritu | tus poderes duran más (+12 %) y el Ki se carga más rápido |
 | 運 Suerte | más monedas (+15 %) y más experiencia (+10 %) |
 
-- **必殺技 Golpe de Ki** (desde el nivel 3): cada golpe llena la barra de Ki junto a tu paleta. Con la barra llena, actívalo y tu siguiente golpe dispara la pelota a gran velocidad. Los rivales de la historia también lo usan.
+- **Las mejoras solo cuentan en el modo historia.** En Clasificatoria, Blitz, 2 jugadores y en red todos juegan parejos (sin estadísticas y con Golpe de Ki). La experiencia sí se gana en todos los modos.
+- **必殺技 Golpe de Ki** (en la historia, desde el nivel 3): cada golpe llena la barra de Ki junto a tu paleta. Con la barra llena, pulsa `Espacio` y tu siguiente golpe dispara la pelota a gran velocidad. Los rivales también lo usan.
+- **Romper el hielo:** si te congelan, pulsa `Espacio`. Con media barra de Ki o más, el hielo se rompe al instante (gasta 50 de Ki); si no, cada pulsación quita 0,35 s de hielo.
 - Los rivales de la historia tienen nivel 1, 4, 8, 12 y 16.
-- En **Opciones → Mejoras RPG en 2 jugadores: NO** las partidas de 2 jugadores son parejas (sin estadísticas, ambos con Golpe de Ki).
-- En red, cada jugador lleva las estadísticas de su perfil J1.
 
 ## Jugar en red (sala con código)
 

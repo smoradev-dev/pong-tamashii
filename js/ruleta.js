@@ -19,7 +19,7 @@ function cambiarApuesta(d) { const Ru = S.rul; Ru.apuesta = clampApuesta(Ru.apue
 function elegirColor(col) { const Ru = S.rul; Ru.eleccion = Ru.eleccion === col ? null : col; sonido('menu'); }
 function teclaRuleta(k, ok) {
   if (S.rul.girando) return;
-  if (k === 'escape') { S.pant = 'menu'; return; }
+  if (k === 'escape') { alMenu(); return; }
   if (TECLAS_RULETA.mas.includes(k)) cambiarApuesta(10);
   if (TECLAS_RULETA.menos.includes(k)) cambiarApuesta(-10);
   ['rojo', 'negro', 'oro'].forEach(col => { if (TECLAS_RULETA[col].includes(k)) elegirColor(col); });

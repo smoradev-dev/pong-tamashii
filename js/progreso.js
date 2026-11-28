@@ -14,7 +14,7 @@ const siguienteRango = tr => { const q = RANGOS.find(r => r[1] > tr); return q ?
 const META_CLASIF = 3;
 const metaPartida = () => S.modo === 'clasif' ? META_CLASIF : META;
 
-let PROG = Object.assign({ tr: 1000, mejorTR: 1000, jugadas: 0, ganadas: 0, racha: 0, mejorRacha: 0, rallyMax: 0, retos: null }, leerLS('pong_progreso', {}));
+let PROG = Object.assign({ tr: 1000, mejorTR: 1000, jugadas: 0, ganadas: 0, racha: 0, mejorRacha: 0, rallyMax: 0, blitzMejor: 0, retos: null }, leerLS('pong_progreso', {}));
 const guardarProg = () => guardarLS('pong_progreso', PROG);
 
 /* ---------- Insignia de rango ---------- */
@@ -49,7 +49,7 @@ function buscarRival() {
   sonido('menu');
 }
 function tickProgreso() {
-  if (S.pant === 'menu' && S.skRival !== undefined) { S.sk[1] = S.skRival; S.skRival = undefined; }
+  if ((S.pant === 'menu' || S.pant === 'submenu') && S.skRival !== undefined) { S.sk[1] = S.skRival; S.skRival = undefined; }
   if (S.pant === 'buscando' && ++S.buscT >= 80) { S.pant = 'vs'; S.buscT = 0; sonido('cine'); }
   else if (S.pant === 'vs' && ++S.buscT >= 150) jugar();
 }
@@ -96,11 +96,11 @@ function pantallaVs(t) {
   // Tú
   insignia(yo, 150, 150, 34);
   x.textAlign = 'center'; x.font = 'bold 22px monospace'; x.fillStyle = '#fff'; x.fillText('TÚ', 150, 225);
-  x.font = '14px monospace'; x.fillStyle = yo.c; x.fillText(`${PROG.tr} TR · nivel ${perfiles[0].nivel}`, 150, 250);
+  x.font = '14px monospace'; x.fillStyle = yo.c; x.fillText(`${yo.l} · ${PROG.tr} TR`, 150, 250);
   // Rival
   cara(W - 150, 145, r.pelo, r.ojos);
   x.font = 'bold 22px monospace'; x.fillStyle = '#fff'; x.fillText(r.nombre.toUpperCase(), W - 150, 225);
-  x.font = '14px monospace'; x.fillStyle = el.c; x.fillText(`${el.l} · ${r.tr} TR · nivel ${r.nivel}`, W - 150, 250);
+  x.font = '14px monospace'; x.fillStyle = el.c; x.fillText(`${el.l} · ${r.tr} TR`, W - 150, 250);
   // VS
   const sc = 1 + Math.max(0, 1 - S.buscT / 12) * 2;
   x.save(); x.translate(W / 2, 205); x.scale(sc, sc); x.rotate(-0.1);
@@ -145,6 +145,7 @@ const RETOS_POOL = [
   { id: 'poderes', t: n => `Recoge ${n} poderes`, n: [4, 6] },
   { id: 'clasif', t: n => `Juega ${n} clasificatorias`, n: [2, 3] },
   { id: 'capitulo', t: () => 'Supera un capítulo de la historia', n: [1] },
+  { id: 'blitz', t: n => `Haz ${n} puntos en Blitz`, n: [2000, 3500], max: true },
 ];
 const hoy = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 function retosDeHoy() {
@@ -210,7 +211,7 @@ function panelClasifMenu() {
   x.font = '11px monospace'; x.fillStyle = '#ccd';
   x.fillText(`Ganadas ${PROG.ganadas}/${PROG.jugadas} · racha ${PROG.racha}`, 114, 288);
   x.fillText(`Mejor: ${PROG.mejorTR} TR · rally ${PROG.rallyMax}`, 114, 305);
-  zona(14, 118, 200, 200, () => { S.menuSel = MENU.findIndex(m => m.k === 'c'); tecla('c'); });
+  zona(14, 118, 200, 200, () => { S.sub = 'historia'; buscarRival(); });
 }
 function panelRetosMenu() {
   const rd = retosDeHoy();
@@ -226,4 +227,86 @@ function panelRetosMenu() {
   const d = new Date(), resto = 24 * 60 - (d.getHours() * 60 + d.getMinutes());
   x.textAlign = 'center'; x.font = '10px monospace'; x.fillStyle = '#99a';
   x.fillText(rd.bono ? '¡Todos cumplidos! Vuelve mañana' : `Nuevos retos en ${Math.floor(resto / 60)} h ${resto % 60} min`, 686, 306);
+}
+
+/* ---------- Blitz: 2 minutos, la pelota cada vez más rápida ---------- */
+// Cada golpe tuyo da puntos y sube el combo; cada 3 goles tuyos sube el nivel (pelota e IA más rápidas).
+// Recibir un gol corta el combo. R reinicia al instante, como en TETR.IO.
+const BLITZ_TICKS = 120 * 60;
+const modoRapido = () => S.modo === 'blitz' || S.modo === 'clasif';
+const multCombo = () => 1 + Math.floor(S.bz.combo / 5) * 0.5;
+function iniciarBlitz() {
+  S.modo = 'blitz'; setActivo([true, true, false, false]);
+  if (S.skRival === undefined) S.skRival = S.sk[1];
+  S.sk[1] = (S.sk[0] + 3) % SKINS.length;
+  S.bz = { resto: BLITZ_TICKS, puntos: 0, nivel: 1, combo: 0, goles: 0 };
+  jugar();
+}
+// Velocidad con la que sale la pelota en cada saque.
+const velSaque = () => S.modo === 'blitz' ? 6.5 + (S.bz.nivel - 1) * 0.9 : 6;
+// Tope de velocidad: más alto en los modos rápidos.
+const topeVel = st => (modoRapido() ? 18 + (S.modo === 'blitz' ? S.bz.nivel : 0) : 14) + st.fue;
+function sumarBlitz(n, px, py) { S.bz.puntos += n; fx({ tipo: 'flota', t: `+${n}`, x: px, y: py, c: '#ffe066', dur: 40 }); }
+function blitzGolpe(i) {
+  if (i !== 0) return;
+  S.bz.combo++;
+  sumarBlitz(Math.round(10 * S.bz.nivel * multCombo()), PX[0] + 50, p[0]);
+  if (S.bz.combo % 10 === 0) fx({ tipo: 'flota', t: `COMBO ${S.bz.combo} · x${multCombo()}`, x: W / 2, y: 140, c: '#ff9ee0', dur: 70 });
+}
+function blitzGol(eq) {
+  if (eq === 0) {
+    sumarBlitz(Math.round(100 * S.bz.nivel * multCombo()), W - 130, H / 2);
+    S.bz.goles++;
+    if (S.bz.goles % 3 === 0) {
+      S.bz.nivel++;
+      fx({ tipo: 'flota', t: `¡NIVEL ${S.bz.nivel}! La pelota acelera`, x: W / 2, y: 160, c: '#ff9ee0', dur: 110 });
+      sonido('fanfarria');
+    }
+  } else {
+    if (S.bz.combo >= 5) fx({ tipo: 'flota', t: `Combo perdido (${S.bz.combo})`, x: W / 2, y: 160, c: '#ff7777', dur: 80 });
+    S.bz.combo = 0;
+  }
+}
+function tickBlitz() {
+  if (S.modo !== 'blitz' || S.pant !== 'jugando' || S.pausa) return;
+  S.bz.resto--;
+  if (S.bz.resto <= 0) return finBlitz();
+  if (S.bz.resto <= 600 && S.bz.resto % 60 === 0) sonido('tic');
+}
+function finBlitz() {
+  const pts = S.bz.puntos, record = pts > PROG.blitzMejor && pts > 0, antes = PROG.blitzMejor;
+  if (record) PROG.blitzMejor = pts;
+  const xp = darXP(0, Math.max(10, Math.floor(pts / 40))), m = ganar(0, Math.floor(pts / 100));
+  S.blitzRes = { pts, record, antes, xp, m, nivel: S.bz.nivel, t0: S.f };
+  if (record) kanji('新記録!', '#ffd400');
+  guardarProg(); evento('blitz', pts); evento('goles', 0);
+  S.pant = 'fin_blitz'; S.cine = false; sonido('fanfarria');
+}
+
+function hudBlitz() {
+  const s = Math.ceil(S.bz.resto / 60), mm = Math.floor(s / 60), ss = String(s % 60).padStart(2, '0');
+  x.textAlign = 'center'; x.font = 'bold 34px monospace'; x.lineWidth = 5; x.strokeStyle = '#000';
+  x.fillStyle = s <= 10 ? (S.f % 20 < 10 ? '#ff5555' : '#fff') : '#fff';
+  x.strokeText(`${mm}:${ss}`, W / 2, 40); x.fillText(`${mm}:${ss}`, W / 2, 40); x.lineWidth = 1;
+  x.font = 'bold 26px monospace'; x.fillStyle = '#ffe066'; x.fillText(String(S.bz.puntos), W / 4, 44);
+  x.font = '11px monospace'; x.fillStyle = '#ccd'; x.fillText(`PUNTOS · récord ${PROG.blitzMejor}`, W / 4, 62);
+  x.font = 'bold 16px monospace'; x.fillStyle = '#ff9ee0'; x.fillText(`NIVEL ${S.bz.nivel}`, 3 * W / 4, 34);
+  x.font = '12px monospace'; x.fillStyle = S.bz.combo >= 5 ? '#ff9ee0' : '#ccd';
+  x.fillText(`combo ${S.bz.combo} · x${multCombo()}`, 3 * W / 4, 52);
+  x.font = '10px monospace'; x.fillStyle = '#99a'; x.fillText('R: reiniciar al instante', 3 * W / 4, 68);
+}
+
+function pantallaFinBlitz(t) {
+  const r = S.blitzRes, k = Math.min(1, (S.f - r.t0) / 50), visto = Math.round(r.pts * k);
+  x.fillStyle = 'rgba(0,0,0,0.85)'; x.fillRect(120, 70, W - 240, 270);
+  x.strokeStyle = r.record ? '#ffd400' : '#ff9ee0'; x.lineWidth = 3; x.strokeRect(120, 70, W - 240, 270); x.lineWidth = 1;
+  x.textAlign = 'center'; x.font = 'bold 28px sans-serif'; x.fillStyle = '#ff9ee0'; x.fillText('ブリッツ · BLITZ', W / 2, 108);
+  subtitulo('(burittsu = blitz, 2 minutos)', W / 2, 124, 10);
+  x.font = 'bold 52px monospace'; x.fillStyle = '#ffe066'; x.fillText(String(visto), W / 2, 190);
+  x.font = 'bold 16px monospace'; x.fillStyle = r.record ? '#ffd400' : '#ccd';
+  x.fillText(r.record ? `¡NUEVO RÉCORD! (antes ${r.antes})` : `Récord: ${PROG.blitzMejor}`, W / 2, 220);
+  x.font = '13px monospace'; x.fillStyle = '#ccd';
+  x.fillText(`Nivel alcanzado ${r.nivel} · +${r.xp} XP${r.m ? ` · +${r.m} monedas` : ''}`, W / 2, 248);
+  boton('Otra vez (R / Enter)', W / 2 - 90, 300, 190, () => tecla('enter'), '#ff9ee0', 32);
+  boton('Volver', W / 2 + 100, 300, 120, () => tecla('escape'), '#ff4d8a', 32);
 }

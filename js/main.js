@@ -11,6 +11,7 @@ function tick() {
   });
   actualizarControles();
   tickProgreso();
+  if (!(online() && !soyHost())) tickBlitz();
   const t = now(), cliente = online() && !soyHost();
   if (!cliente && !S.pausa) {
     if (S.pant === 'jugando') {
@@ -21,7 +22,8 @@ function tick() {
         if (S.espera === 0) { servir(S.sigDir); sonido('golpe'); }
       }
       // Cámara lenta fuerte mientras la pelota está entrando; suave en el punto de partida.
-      S.acc += S.cine ? 0.15 : (S.s[0] === metaPartida() - 1 || S.s[1] === metaPartida() - 1) ? 0.6 : 1;
+      const puntoDePartido = S.modo !== 'blitz' && (S.s[0] === metaPartida() - 1 || S.s[1] === metaPartida() - 1);
+      S.acc += S.cine ? 0.15 : puntoDePartido ? 0.6 : 1;
       while (S.acc >= 1 && S.pant === 'jugando') { S.acc -= 1; paso(); }
     } else if (S.pant === 'kaboom') kaboom();
     else if (S.pant === 'ruleta') girarRuleta();

@@ -54,11 +54,11 @@ function pantallaMenu(t) {
   x.font = 'bold 12px monospace'; x.fillStyle = '#ffb7c5'; x.fillText('～ TAMASHII EDITION ～', W / 2, 98);
   panelClasifMenu();
   panelRetosMenu();
-  lista(MENU.length, 128, 25, W / 2 - 170, 340, 23, S.menuSel,
+  lista(MENU.length, 162, 52, W / 2 - 160, 320, 42, S.menuSel,
     i => { S.menuSel = i; tecla(MENU[i].k); },
     i => { if (S.menuSel !== i) { S.menuSel = i; sonido('menu'); } },
     (i, y, sel) => {
-      x.textAlign = 'center'; x.font = sel ? 'bold 18px monospace' : '17px monospace'; x.fillStyle = sel ? '#fff' : '#bbc';
+      x.textAlign = 'center'; x.font = sel ? 'bold 24px monospace' : '22px monospace'; x.fillStyle = sel ? '#fff' : '#bbc';
       x.fillText((sel ? '▶ ' : '') + MENU[i].t, W / 2, y);
     });
   x.textAlign = 'center'; x.font = '12px monospace'; x.fillStyle = '#ffb7c5'; x.fillText(MENU[S.menuSel].d, W / 2, 336);
@@ -69,11 +69,35 @@ function pantallaMenu(t) {
   x.textAlign = 'right'; x.font = '10px monospace'; x.fillStyle = '#667'; x.fillText(`v${VERSION}`, W - 8, H - 6);
 }
 
+/* ---------- Submenús: Historia, Multijugador, Opciones ---------- */
+function pantallaSub(t) {
+  const M = SUBMENUS[S.sub], L = M.items;
+  titulo(M.jp, M.es, M.sub, 46);
+  const paso = L.length > 4 ? 38 : 48;
+  lista(L.length, 112, paso, W / 2 - 200, 400, paso - 6, S.subSel,
+    i => { S.subSel = i; L[i].f(); },
+    i => { if (S.subSel !== i) { S.subSel = i; sonido('menu'); } },
+    (i, y, sel) => {
+      x.textAlign = 'center'; x.font = sel ? 'bold 20px monospace' : '19px monospace';
+      x.fillStyle = L[i].t === 'VOLVER' ? (sel ? '#fff' : '#889') : sel ? '#fff' : '#bbc';
+      x.fillText((sel ? '▶ ' : '') + L[i].t, W / 2, y);
+    });
+  x.textAlign = 'center'; x.font = '12px monospace'; x.fillStyle = '#ffb7c5'; x.fillText(L[S.subSel].d, W / 2, 112 + L.length * paso);
+  // Resumen útil según la sección.
+  x.font = '11px monospace'; x.fillStyle = '#ccd';
+  if (S.sub === 'historia') {
+    const pf = perfiles[0], r = rangoDe(PROG.tr);
+    x.fillText(`Nivel ${pf.nivel} · ${pf.puntos} puntos sin usar · ${monedas[0]} monedas · ${r.l} ${PROG.tr} TR · Blitz récord ${PROG.blitzMejor}`, W / 2, H - 14);
+  } else if (S.sub === 'multi') x.fillText('En multijugador todos juegan parejos: las mejoras del personaje no cuentan', W / 2, H - 14);
+  else x.fillText(`J1: ${SKINS[S.sk[0]].n} · J2: ${SKINS[S.sk[1]].n}`, W / 2, H - 14);
+  x.textAlign = 'right'; x.font = '10px monospace'; x.fillStyle = '#667'; x.fillText(`v${VERSION}`, W - 8, H - 6);
+}
+
 /* ---------- Skins ---------- */
 function abrirSkins() { S.pant = 'skins'; S.skFila = 0; }
 function teclaSkins(k, ok) {
   const f = S.skFila;
-  if (k === 'escape' || ok) { S.pant = 'menu'; return; }
+  if (k === 'escape' || ok) { alMenu(); return; }
   if (k === 'arrowup' || k === 'arrowdown') { S.skFila = 1 - f; sonido('menu'); return; }
   if (k === 'arrowleft' || k === 'arrowright') { S.sk[f] = (S.sk[f] + (k === 'arrowleft' ? -1 : 1) + SKINS.length) % SKINS.length; sonido('menu'); }
 }
@@ -100,7 +124,7 @@ function pantallaSkins(t) {
   x.fillText(`J${S.skFila + 1} · ${sk.n} · ${sk.g}`, W / 2, 375);
   x.font = '10px monospace'; x.fillStyle = '#889';
   x.fillText('Homenajes a Tron, Snake, Tetris, Pac-Man, Arkanoid y Space Invaders (solo colores y formas)', W / 2, 393);
-  boton('Volver', 60, 30, 90, () => { S.pant = 'menu'; });
+  boton('Volver', 60, 30, 90, () => { alMenu(); });
 }
 
 /* ---------- Opciones ---------- */
@@ -122,7 +146,7 @@ function pantallaOpciones(t) {
     x.fillStyle = 'rgba(0,0,0,.88)'; x.fillRect(0, 0, W, H);
     x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = 'bold 22px monospace'; x.fillText('Pulsa la nueva tecla...', W / 2, H / 2);
     x.font = '13px monospace'; x.fillStyle = '#aab';
-    x.fillText('Haz clic o pulsa Esc para cancelar (Enter, Espacio y P están reservadas)', W / 2, H / 2 + 28);
+    x.fillText('Haz clic o pulsa Esc para cancelar (Enter y P están reservadas; Espacio solo para el Golpe de Ki)', W / 2, H / 2 + 28);
     zona(0, 0, W, H, () => { S.esperandoTecla = null; });
   }
 }
@@ -176,7 +200,7 @@ function pantallaSala(t) {
       x.fillStyle = SKINS[S.sk[k]].c; x.font = 'bold 14px monospace'; x.fillText(SKINS[S.sk[k]].n, cx, 242);
       const st = statsDe(k);
       x.fillStyle = '#fff'; x.font = '12px monospace';
-      x.fillText(`${R.slot === k ? 'TÚ · ' : ''}${R.host === k ? '★ ' : ''}nivel ${st.nivel}`, cx, 260);
+      x.fillText(`${R.slot === k ? 'TÚ · ' : ''}${R.host === k ? '★ anfitrión' : ''}`, cx, 260);
       if (R.via && R.via[k] && R.host !== k) { x.font = '10px monospace'; x.fillStyle = R.via[k] === 'directa' ? '#6f6' : '#fd4'; x.fillText(`conexión ${R.via[k]}`, cx, 116); }
     } else { x.fillStyle = '#666'; x.font = '13px monospace'; x.fillText('esperando...', cx, 180); }
   }
@@ -192,7 +216,7 @@ function pantallaSala(t) {
   bts.push(['Salir', salirLan, true]);
   bts.forEach(([txt, fn, ok], i) => boton(txt, W / 2 + (i - (bts.length - 1) / 2) * 160, 330, 145, fn, '#ff4d8a', 32, ok));
   x.font = '11px monospace'; x.fillStyle = '#99a';
-  x.fillText('Para jugar: W/S o ↑/↓, mando o arrastra el dedo · Golpe de Ki: D o ←, botón X o el botón 気', W / 2, 375);
+  x.fillText('Para jugar: W/S o ↑/↓, mando o arrastra el dedo · Golpe de Ki: Espacio o ←, botón X o el botón 気', W / 2, 375);
 }
 
 /* ---------- Paneles de historia y fin de partida ---------- */
@@ -221,12 +245,13 @@ function botonesJuego(t) {
   }
   // Botón de Golpe de Ki en pantallas táctiles.
   if (!S.tactil) return;
-  const mios = online() ? [R.slot] : (S.modo === 'historia' ? [0] : [0, 1]);
+  const mios = online() ? [R.slot] : (unJugador() ? [0] : [0, 1]);
   mios.forEach(i => {
-    if (i < 0 || !activo[i] || !especialDesbloqueado(i)) return;
+    const helado = now() < ef.congelar[i];
+    if (i < 0 || !activo[i] || !(especialDesbloqueado(i) || helado)) return;
     const cx = i % 2 === 0 ? 46 : W - 46, cy = H - 46, lleno = S.ki[i] >= 100;
-    x.globalAlpha = lleno ? 0.95 : 0.45;
-    x.beginPath(); x.arc(cx, cy, 30, 0, Math.PI * 2); x.fillStyle = S.armado[i] ? '#ff7a00' : 'rgba(0,0,0,.55)'; x.fill();
+    x.globalAlpha = lleno || helado ? 0.95 : 0.45;
+    x.beginPath(); x.arc(cx, cy, 30, 0, Math.PI * 2); x.fillStyle = helado ? '#3aa8d8' : S.armado[i] ? '#ff7a00' : 'rgba(0,0,0,.55)'; x.fill();
     x.strokeStyle = '#ffb347'; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * S.ki[i] / 100); x.stroke(); x.lineWidth = 1;
     x.fillStyle = '#fff'; x.font = 'bold 24px sans-serif'; x.textAlign = 'center'; x.fillText('気', cx, cy + 8);
     x.globalAlpha = 1;
@@ -251,6 +276,7 @@ function draw(t) {
   else if (P === 'skins') pantallaSkins(t);
   else if (P === 'buscando') pantallaBuscando(t);
   else if (P === 'vs') pantallaVs(t);
+  else if (P === 'submenu') pantallaSub(t);
   else {
     x.save(); camara(); mundo(t); x.restore();
     hud(t);
@@ -263,6 +289,7 @@ function draw(t) {
       else panel(`¡Gana el Jugador ${S.ganador + 1}!`, SKINS[S.sk[S.ganador]].c, 'Toca o pulsa Enter para la revancha');
     }
     if (P === 'fin_clasif') pantallaFinClasif(t);
+    if (P === 'fin_blitz') pantallaFinBlitz(t);
     if (P === 'fin_historia') panel('¡HISTORIA COMPLETADA!', '#ffd400', 'Toca o pulsa Espacio para volver al menú');
     if (S.pausa) pantallaPausa(t);
   }

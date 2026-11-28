@@ -1,16 +1,43 @@
 // Controles: teclado, menús (principal, pausa, opciones), ratón y pantalla táctil sobre el lienzo, y mandos.
 // Todo pasa por tecla(k): los mandos simulan teclas y las zonas clicables llaman a las mismas acciones.
 
+// Menú principal en 3 secciones; cada una abre su submenú.
 const MENU = [
-  { t: 'HISTORIA', d: 'Tú contra 5 rivales con IA', k: 'h' },
-  { t: 'CLASIFICATORIA', d: 'Partidas rápidas a 3 puntos: sube tu rating y tu rango (D → X)', k: 'c' },
-  { t: '2 JUGADORES', d: 'Mismo teclado, pantalla táctil o dos mandos', k: 'v' },
-  { t: 'EN RED', d: 'Sala con código · hasta 4 jugadores, 2 contra 2', k: 'l' },
-  { t: 'PERSONAJE', d: 'Sube de nivel y mejora tus estadísticas', k: 'e' },
-  { t: 'SKINS', d: 'Elige la apariencia de J1 y J2', k: 'k' },
-  { t: 'RULETA', d: 'Apuesta monedas ficticias', k: 'r' },
-  { t: 'OPCIONES', d: 'Sonido, efectos, teclas y mejoras RPG', k: 'o' },
+  { t: 'HISTORIA', d: 'Un jugador: historia, clasificatoria, blitz, personaje y ruleta', k: 'h' },
+  { t: 'MULTIJUGADOR', d: '2 jugadores en el mismo equipo, o en red hasta 4', k: 'm' },
+  { t: 'OPCIONES', d: 'Sonido, efectos, teclas y skins', k: 'o' },
 ];
+const SUBMENUS = {
+  historia: { jp: '物語', es: 'HISTORIA', sub: '(monogatari = historia)', items: [
+    { t: 'MODO HISTORIA', d: '5 capítulos contra rivales. Aquí cuentan las mejoras de tu personaje', f: () => { S.modo = 'historia'; S.cap = 0; setActivo([true, true, false, false]); intro(); } },
+    { t: 'CLASIFICATORIA', d: 'Partidas rápidas a 3 puntos: sube tu rating y tu rango (D → X)', f: () => buscarRival() },
+    { t: 'BLITZ', d: '2 minutos, la pelota cada vez más rápida: haz la mayor puntuación', f: () => iniciarBlitz() },
+    { t: 'MEJORAR PERSONAJE', d: 'Sube de nivel y mejora tus estadísticas (solo para el modo historia)', f: () => abrirPersonaje() },
+    { t: 'RULETA', d: 'Apuesta monedas ficticias para entrenar a tu personaje', f: () => abrirRuleta() },
+    { t: 'VOLVER', d: '', f: () => volverMenuPrincipal() },
+  ] },
+  multi: { jp: '対戦', es: 'MULTIJUGADOR', sub: '(taisen = enfrentamiento)', items: [
+    { t: '2 JUGADORES', d: 'Mismo teclado, pantalla táctil o dos mandos · todos parejos', f: () => { S.modo = 'versus'; setActivo([true, true, false, false]); jugar(); } },
+    { t: 'EN RED', d: 'Sala con código · hasta 4 jugadores, 2 contra 2', f: () => abrirRed() },
+    { t: 'VOLVER', d: '', f: () => volverMenuPrincipal() },
+  ] },
+  opciones: { jp: '設定', es: 'OPCIONES', sub: '(settei = configuración)', items: [
+    { t: 'AJUSTES', d: 'Volumen, efectos suaves y teclas', f: () => abrirOpciones('menu') },
+    { t: 'SKINS', d: 'Elige la apariencia de J1 y J2', f: () => abrirSkins() },
+    { t: 'VOLVER', d: '', f: () => volverMenuPrincipal() },
+  ] },
+};
+const SECCION = { h: 'historia', m: 'multi', o: 'opciones' };
+function abrirSub(id) { S.sub = id; S.subSel = 0; S.pant = 'submenu'; sonido('menu'); }
+function volverMenuPrincipal() { S.sub = null; alMenu(); }
+// Al salir de un modo o pantalla se vuelve a la sección de la que vino (o al menú principal).
+function alMenu() { S.pant = S.sub ? 'submenu' : 'menu'; S.cine = false; S.pausa = false; }
+function teclaSub(k, ok) {
+  const L = SUBMENUS[S.sub].items;
+  if (k === 'escape') return volverMenuPrincipal();
+  if (k === 'arrowup' || k === 'arrowdown') { S.subSel = mover(S.subSel, L.length, k); sonido('menu'); return; }
+  if (ok) L[S.subSel].f();
+}
 const PAUSA = ['Continuar', 'Opciones', 'Salir al menú'];
 const RESERVADAS = ['escape', 'enter', ' ', 'p'];
 const nombreTecla = k => ({ arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→', ' ': 'ESPACIO' })[k] || k.toUpperCase();
@@ -19,7 +46,6 @@ function listaOpciones() {
   return [
     { t: 'Volumen', v: '■'.repeat(OPC.vol) + '□'.repeat(10 - OPC.vol), tipo: 'vol' },
     { t: 'Efectos suaves (menos destellos)', v: OPC.suave ? 'SÍ' : 'NO', tipo: 'suave' },
-    { t: 'Mejoras RPG en 2 jugadores', v: OPC.rpgVs ? 'SÍ' : 'NO (parejo)', tipo: 'rpg' },
     { t: 'J1 arriba', v: nombreTecla(TECLAS[0].arriba), tipo: 'tecla', id: [0, 'arriba'] },
     { t: 'J1 abajo', v: nombreTecla(TECLAS[0].abajo), tipo: 'tecla', id: [0, 'abajo'] },
     { t: 'J1 golpe de Ki', v: nombreTecla(TECLAS[0].especial), tipo: 'tecla', id: [0, 'especial'] },
@@ -39,15 +65,18 @@ function tecla(k) {
   if (S.esperandoTecla) return asignarTecla(k);
   if (S.pausa) return teclaPausa(k, ok);
   if (S.pant === 'menu') return teclaMenu(k, ok);
+  if (S.pant === 'submenu') return teclaSub(k, ok);
+  if (S.pant === 'fin_blitz') { if (k === 'escape') alMenu(); else if (ok || k === 'r') iniciarBlitz(); return; }
+  if (S.pant === 'jugando' && S.modo === 'blitz' && k === 'r') { iniciarBlitz(); return; }   // reinicio instantáneo
   if (S.pant === 'opciones') return teclaOpciones(k, ok);
   if (S.pant === 'ruleta') return teclaRuleta(k, ok);
   if (S.pant === 'red') return teclaRed(k, ok);
   if (S.pant === 'personaje') return teclaPersonaje(k, ok);
   if (S.pant === 'skins') return teclaSkins(k, ok);
   // Clasificatoria: buscar rival → VS → partida → resultado (Enter = otra partida al instante).
-  if (S.pant === 'buscando') { if (k === 'escape') S.pant = 'menu'; return; }
-  if (S.pant === 'vs') { if (k === 'escape') S.pant = 'menu'; else if (ok) jugar(); return; }
-  if (S.pant === 'fin_clasif') { if (k === 'escape') S.pant = 'menu'; else if (ok || k === 'r') buscarRival(); return; }
+  if (S.pant === 'buscando') { if (k === 'escape') alMenu(); return; }
+  if (S.pant === 'vs') { if (k === 'escape') alMenu(); else if (ok) jugar(); return; }
+  if (S.pant === 'fin_clasif') { if (k === 'escape') alMenu(); else if (ok || k === 'r') buscarRival(); return; }
   if (S.pant === 'sala') {
     if (k === 'escape') salirLan();
     if (k === 'c') cambiarSkinRed();
@@ -67,7 +96,7 @@ function tecla(k) {
   if (k === 'escape' || k === 'p') {
     if (online()) { if (k === 'escape') salirLan(); return; }
     if (S.pant === 'jugando' || S.pant === 'kaboom') { pausar(); return; }
-    if (k === 'escape') { S.pant = 'menu'; S.cine = false; }
+    if (k === 'escape') { alMenu(); S.cine = false; }
     return;
   }
   if (ok && S.pant !== 'jugando' && S.pant !== 'kaboom') {
@@ -80,21 +109,14 @@ function tecla(k) {
     }
     else if (S.pant === 'derrota') intro();
     else if (S.pant === 'fin_vs') { if (!online()) jugar(); else if (soyHost()) S.pant = 'sala'; }   // revancha inmediata
-    else if (S.pant === 'fin_historia') S.pant = 'menu';
+    else if (S.pant === 'fin_historia') alMenu();
   }
 }
 
 function teclaMenu(k, ok) {
   if (k === 'arrowup' || k === 'arrowdown') { S.menuSel = mover(S.menuSel, MENU.length, k); sonido('menu'); return; }
   if (ok) k = MENU[S.menuSel].k;
-  if (k === 'v') { S.modo = 'versus'; setActivo([true, true, false, false]); jugar(); }
-  if (k === 'h') { S.modo = 'historia'; S.cap = 0; setActivo([true, true, false, false]); intro(); }
-  if (k === 'c') buscarRival();
-  if (k === 'l') abrirRed();
-  if (k === 'e') abrirPersonaje();
-  if (k === 'k') abrirSkins();
-  if (k === 'r') abrirRuleta();
-  if (k === 'o') abrirOpciones('menu');
+  if (SECCION[k]) abrirSub(SECCION[k]);
 }
 
 /* ---------- Pausa (solo partidas locales) ---------- */
@@ -112,14 +134,14 @@ function teclaPausa(k, ok) {
   if (!ok) return;
   if (S.pausaSel === 0) reanudar();
   else if (S.pausaSel === 1) { S.pantPrevia = S.pant; S.pausa = false; abrirOpciones('pausa'); }
-  else { S.pausa = false; S.pant = 'menu'; S.cine = false; S.zoom = 0; }
+  else { S.pausa = false; alMenu(); S.cine = false; S.zoom = 0; }
 }
 
 /* ---------- Opciones ---------- */
 function abrirOpciones(desde) { S.volverDe = desde; S.pant = 'opciones'; S.opSel = 0; }
 function cerrarOpciones() {
   guardarOpciones();
-  if (S.volverDe === 'pausa') { S.pant = S.pantPrevia; S.pausa = true; } else S.pant = 'menu';
+  if (S.volverDe === 'pausa') { S.pant = S.pantPrevia; S.pausa = true; } else alMenu();
 }
 function teclaOpciones(k, ok) {
   const L = listaOpciones(), it = L[S.opSel];
@@ -128,7 +150,6 @@ function teclaOpciones(k, ok) {
   const lr = k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0;
   if (it.tipo === 'vol' && (lr || ok)) { OPC.vol = lr ? Math.max(0, Math.min(10, OPC.vol + lr)) : (OPC.vol + 1) % 11; volumen(); sonido('golpe'); }
   if (it.tipo === 'suave' && (lr || ok)) { OPC.suave = !OPC.suave; sonido('menu'); }
-  if (it.tipo === 'rpg' && (lr || ok)) { OPC.rpgVs = !OPC.rpgVs; sonido('menu'); }
   if (it.tipo === 'tecla' && ok) S.esperandoTecla = it.id;
   if (it.tipo === 'reset' && ok) { TECLAS.forEach((T, i) => Object.assign(T, TECLAS_DEF[i])); sonido('golpe'); }
   if (it.tipo === 'volver' && ok) return cerrarOpciones();
@@ -137,7 +158,8 @@ function teclaOpciones(k, ok) {
 function asignarTecla(k) {
   const [i, campo] = S.esperandoTecla;
   S.esperandoTecla = null;
-  if (RESERVADAS.includes(k)) return;            // Esc cancela; Enter, Espacio y P están reservadas
+  // Esc cancela; Enter y P están reservadas. Espacio solo se permite para el Golpe de Ki.
+  if (RESERVADAS.includes(k) && !(k === ' ' && campo === 'especial')) return;
   TECLAS[i][campo] = k; guardarOpciones(); sonido('golpe');
 }
 
@@ -148,7 +170,7 @@ if (typeof addEventListener === 'function') {
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
     const nueva = !keys[k];
     keys[k] = true;
-    if (nueva || ['opciones', 'menu', 'personaje', 'skins', 'red'].includes(S.pant)) tecla(k);
+    if (nueva || ['opciones', 'menu', 'submenu', 'personaje', 'skins', 'red'].includes(S.pant)) tecla(k);
   });
   addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
   addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k] = false));
@@ -234,8 +256,8 @@ function botonMando(g, nuevo, dir) {
     return;
   }
   if (P === 'skins' && dir) { S.skFila = Math.min(g, 1); }
-  if (dir && ['menu', 'opciones', 'pausa', 'red', 'personaje', 'skins'].includes(P)) tecla(dir);
-  if (P === 'fin_clasif' || P === 'vs' || P === 'buscando') { if (nuevo(0) || nuevo(9)) tecla('enter'); if (nuevo(1)) tecla('escape'); return; }
+  if (dir && ['menu', 'submenu', 'opciones', 'pausa', 'red', 'personaje', 'skins'].includes(P)) tecla(dir);
+  if (P === 'fin_clasif' || P === 'vs' || P === 'buscando' || P === 'fin_blitz') { if (nuevo(0) || nuevo(9)) tecla('enter'); if (nuevo(1)) tecla('escape'); return; }
   if (nuevo(0) || nuevo(9)) tecla('enter');
   if (nuevo(1)) tecla('escape');
   if (nuevo(3) && P === 'sala') tecla('c');

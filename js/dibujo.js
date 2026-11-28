@@ -173,6 +173,14 @@ function dibJuego(t) {
     x.save(); x.translate(PX[i] + PW / 2, p[i] + h / 2); x.scale(1 - S.sq[i] * 0.5, 1 + S.sq[i] * 0.3);
     dibPala(S.sk[i], h, t, t < ef.congelar[i]);
     x.restore();
+    // Paleta congelada de un jugador de este dispositivo: aviso de cómo romper el hielo.
+    const propia = online() ? i === R.slot : unJugador() ? i === 0 : i < 2;
+    if (t < ef.congelar[i] && propia && S.pant === 'jugando') {
+      const tk = nombreTecla(TECLAS[online() || unJugador() ? 0 : i].especial);
+      x.textAlign = i % 2 === 0 ? 'left' : 'right'; x.font = 'bold 11px monospace';
+      x.fillStyle = S.f % 20 < 10 ? '#bff4ff' : '#fff';
+      x.fillText(S.ki[i] >= 50 ? `¡${tk}: rompe el hielo!` : `¡Pulsa ${tk} para romper el hielo!`, i % 2 === 0 ? PX[i] + PW + 10 : PX[i] - 10, p[i] + h / 2);
+    }
     // Barra de Ki junto a la paleta (del lado del centro del campo).
     if (especialDesbloqueado(i)) {
       const bx = i % 2 === 0 ? PX[i] + PW + 4 : PX[i] - 8, k = S.ki[i] / 100, lleno = k >= 1;
@@ -209,10 +217,13 @@ function tags(eq, t) {
 }
 
 function hud(t) {
+  if (S.modo === 'blitz') hudBlitz();
+  else {
   x.textAlign = 'center'; x.font = 'bold 44px monospace'; x.lineWidth = 5; x.strokeStyle = '#000';
   [0, 1].forEach(i => { const px = W / 4 + i * W / 2; x.strokeText(S.s[i], px, 55); x.fillStyle = SKINS[S.sk[i]].c; x.fillText(S.s[i], px, 55); });
   x.lineWidth = 1; x.font = '12px monospace'; x.fillStyle = '#ddd';
-  [0, 1].forEach(i => {
+  }
+  if (S.modo !== 'blitz') [0, 1].forEach(i => {
     const px = W / 4 + i * W / 2;
     if (online()) x.fillText(i === 0 ? 'EQUIPO IZQ' : 'EQUIPO DER', px, 74);
     else if (S.modo === 'clasif') {
@@ -220,11 +231,17 @@ function hud(t) {
       x.fillStyle = r.c; x.fillText(`${i === 0 ? 'Tú' : S.rival.nombre} · ${r.l} · ${tr} TR`, px, 74); x.fillStyle = '#ddd';
     }
     else if (S.modo === 'historia' && i === 1) x.fillText(`Rival nivel ${statsDe(1).nivel}`, px, 74);
-    else x.fillText(`Nv ${statsDe(i).nivel} · ${monedas[i]} monedas`, px, 74);
+    else x.fillText(S.modo === 'historia' ? `Nv ${statsDe(i).nivel} · ${monedas[i]} monedas` : `${monedas[i]} monedas`, px, 74);
   });
   x.font = '14px sans-serif';
   [0, 1].forEach(i => { x.fillStyle = SKINS[S.sk[i]].c; x.fillText(tags(i, t), W / 4 + i * W / 2, 94); });
-  if (t < ef.turbo) { x.font = '16px sans-serif'; x.fillStyle = '#fa0'; x.fillText('速 TURBO', W / 2, 40); }
+  if (t < ef.turbo) { x.font = '16px sans-serif'; x.fillStyle = '#fa0'; x.textAlign = 'center'; x.fillText('速 TURBO', W / 2, S.modo === 'blitz' ? 62 : 40); }
+  // Velocidad de la pelota en los modos rápidos (sube con cada golpe y con el tiempo).
+  if (modoRapido() && S.pant === 'jugando' && b) {
+    const v = Math.abs(b.vx) / 6;
+    x.textAlign = 'left'; x.font = 'bold 12px monospace'; x.fillStyle = v >= 2.5 ? '#ff5555' : v >= 1.8 ? '#ffb347' : '#ccd';
+    x.fillText(`VEL x${v.toFixed(1)}`, 12, H - 12);
+  }
   // Cuenta regresiva antes del saque: número grande que late, con su texto en japonés y español.
   if (S.pant === 'jugando' && S.espera > 0) {
     const n = Math.ceil(S.espera / 60), fr = (S.espera % 60) / 60, sc = 1 + fr * 0.6;

@@ -35,12 +35,12 @@ function opcionesRed() {
     { t: 'Unirse con código', d: 'escribe el código que te pasó el anfitrión', f: pedirCodigo },
   ];
   if (urlServidor()) o.push({ t: 'Servidor de esta red', d: 'usa el servidor.js que abriste', f: conectar });
-  o.push({ t: 'Volver', d: '', f: () => { S.pant = 'menu'; } });
+  o.push({ t: 'Volver', d: '', f: () => { alMenu(); } });
   return o;
 }
 function teclaRed(k, ok) {
   const L = opcionesRed();
-  if (k === 'escape') { S.pant = 'menu'; return; }
+  if (k === 'escape') { alMenu(); return; }
   if (k === 'arrowup' || k === 'arrowdown') { S.redSel = mover(S.redSel || 0, L.length, k); sonido('menu'); return; }
   if (ok) L[Math.min(S.redSel || 0, L.length - 1)].f();
 }
@@ -63,7 +63,7 @@ function prepararSala() {
 }
 function salirLan() {
   cerrarConexiones();
-  S.modo = 'versus'; S.pant = 'menu'; S.cine = false; S.pausa = false; setActivo([true, true, false, false]);
+  S.modo = 'versus'; alMenu(); S.cine = false; S.pausa = false; setActivo([true, true, false, false]);
   if (R.skLocal) S.sk = R.skLocal.slice();
 }
 function mandar(o) {
